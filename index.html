@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>DM</title>
+<style>
+  :root {
+    --bg-1:#1a1b1e; --bg-2:#232428; --bg-3:#2b2d31; --bg-4:#313338;
+    --text-1:#f2f3f5; --text-2:#b5bac1; --text-3:#80848e;
+    --accent:#5865f2; --border:#1f2023; --font-size:15px;
+  }
+  body.light {
+    --bg-1:#f2f3f5; --bg-2:#ffffff; --bg-3:#e3e5e8; --bg-4:#ffffff;
+    --text-1:#060607; --text-2:#313338; --text-3:#6d6f78; --border:#d7d9dd;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; }
+  body {
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-size:var(--font-size); background:var(--bg-1); color:var(--text-1);
+    overflow:hidden;
+  }
+
+  /* ---- Login ---- */
+  #loginScreen { height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .login-card {
+    width:100%; max-width:360px; background:var(--bg-2); padding:28px 24px;
+    border-radius:14px; border:1px solid var(--border);
+  }
+  .login-card h1 { font-size:1.6em; margin-bottom:20px; text-align:center; letter-spacing:1px; }
+  .login-card input {
+    width:100%; padding:12px 14px; margin-bottom:10px;
+    background:var(--bg-3); border:none; border-radius:8px;
+    color:var(--text-1); font-size:1em; font-family:inherit;
+  }
+  .login-card input:focus { outline:2px solid var(--accent); }
+  .login-card button {
+    width:100%; padding:12px; border:none; border-radius:8px;
+    font-size:1em; font-weight:600; cursor:pointer; margin-top:6px;
+  }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-primary:hover { background:#4752c4; }
+  .btn-ghost { background:transparent; color:var(--text-2); border:1px solid var(--border) !important; }
+  .error-msg { color:#ed4245; text-align:center; margin-top:8px; min-height:1em; font-size:.9em; }
+
+  /* ---- Layout ---- */
+  #appScreen { height:100vh; height:100dvh; display:flex; }
+  .sidebar { width:280px; background:var(--bg-2); display:flex; flex-direction:column; border-right:1px solid var(--border); }
+  .main { flex:1; display:flex; flex-direction:column; background:var(--bg-4); min-width:0; position:relative; }
+  .right-panel { width:250px; background:var(--bg-2); border-left:1px solid var(--border); padding:16px; overflow-y:auto; flex-shrink:0; }
+
+  .app-header {
+    padding:14px 16px; font-weight:700; font-size:1.1em;
+    border-bottom:1px solid var(--border);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .icon-btn {
+    background:transparent; border:none; color:var(--text-2);
+    font-size:1em; cursor:pointer; padding:6px 8px; border-radius:6px;
+    display:inline-flex; align-items:center; justify-content:center;
+    transition:background .15s, color .15s;
+  }
+  .icon-btn:hover { background:var(--bg-3); color:var(--text-1); }
+  .icon-btn svg { width:19px; height:19px; display:block; }
+  .icon-btn.danger { color:#ed4245; }
+  .icon-btn.danger:hover { background:rgba(237,66,69,.18); color:#ff5c5f; }
+  .icon-btn.active { background:var(--bg-3); color:var(--accent); }
+
+  .threads { flex:1; overflow-y:auto; padding:4px 8px; }
+  .section-label {
+    font-size:.72em; color:var(--text-3); padding:10px 8px 4px;
+    text-transform:uppercase; font-weight:700; letter-spacing:.5px;
+  }
+  .thread {
+    padding:8px 10px; border-radius:6px; cursor:pointer; margin-bottom:2px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .thread:hover, .thread.active { background:var(--bg-3); }
+  .thread-info { flex:1; min-width:0; }
+  .thread-name {
+    font-weight:500; display:flex; align-items:center; gap:6px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .hash-icon { color:var(--text-3); font-weight:700; flex-shrink:0; }
+  .thread-preview {
+    font-size:.8em; color:var(--text-3);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .thread-pin-btn {
+    background:transparent; border:none; color:var(--text-3);
+    cursor:pointer; padding:4px; border-radius:4px;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .thread-pin-btn svg { width:16px; height:16px; }
+  .thread-pin-btn:hover { background:var(--bg-4); color:var(--text-1); }
+  .thread-pin-btn.pinned { color:var(--text-1); }
+
+  .new-thread-btn {
+    margin:8px 12px 12px; padding:10px; border:none;
+    background:var(--accent); color:#fff; border-radius:6px;
+    cursor:pointer; font-weight:500;
+  }
+  .new-thread-btn:hover { background:#4752c4; }
+
+  .chat-header {
+    padding:10px 20px; border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:8px; background:var(--bg-2);
+  }
+  .chat-header .title-wrap { flex:1; min-width:0; }
+  .chat-header h2 { font-size:1.05em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chat-header .subtitle { font-size:.75em; color:var(--text-3); }
+
+  /* ---- Messages ---- */
+  .messages { flex:1; overflow-y:auto; padding:16px 20px; }
+  .message {
+    display:flex; gap:12px; padding:8px 4px; border-radius:6px; margin-bottom:2px;
+  }
+  .message:hover { background:var(--bg-3); }
+  .message:hover .msg-actions { opacity:1; }
+  .avatar {
+    width:40px; height:40px; border-radius:50%; color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; flex-shrink:0; font-size:.95em; overflow:hidden;
+  }
+  .avatar img { width:100%; height:100%; object-fit:cover; display:block; }
+  .avatar.sm { width:28px; height:28px; font-size:.75em; }
+
+  .msg-body { flex:1; min-width:0; }
+  .msg-author { font-weight:600; }
+  .creator-badge {
+    display:inline-block; font-size:.7em; font-weight:700;
+    background:#faa61a; color:#1a1b1e; border-radius:4px;
+    padding:1px 6px; margin-left:6px; vertical-align:middle;
+    text-transform:lowercase;
+  }
+  .msg-time { font-size:.75em; color:var(--text-3); margin-left:8px; }
+  .msg-text { margin-top:2px; word-wrap:break-word; white-space:pre-wrap; }
+  .msg-image {
+    max-width:340px; max-height:320px; border-radius:10px; margin-top:6px;
+    cursor:pointer; display:block; object-fit:cover; background:var(--bg-3);
+  }
+  .msg-sticker { margin-top:4px; display:inline-block; cursor:pointer; }
+  .msg-sticker img {
+    max-width:160px; max-height:160px; display:block; object-fit:contain;
+    filter:drop-shadow(0 2px 8px rgba(0,0,0,.35));
+  }
+
+  /* Circle message */
+  .circle-msg {
+    position:relative; width:180px; height:180px; border-radius:50%;
+    overflow:hidden; margin-top:6px; cursor:pointer;
+    background:#000; border:2px solid var(--accent);
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .circle-msg video, .circle-msg img { width:100%; height:100%; object-fit:cover; display:block; }
+  .circle-overlay {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.25); color:#fff; font-size:2em; pointer-events:none;
+  }
+  .circle-badge {
+    position:absolute; bottom:10px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,.65); color:#fff; font-size:.72em;
+    padding:2px 8px; border-radius:10px;
+  }
+
+  /* Voice message */
+  .msg-audio {
+    display:flex; align-items:center; gap:10px;
+    background:var(--bg-2); border:1px solid var(--border);
+    border-radius:14px; padding:8px 12px; margin-top:6px;
+    max-width:320px;
+  }
+  .audio-play-btn {
+    width:36px; height:36px; border-radius:50%; border:none;
+    background:var(--accent); color:#fff; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .audio-play-btn:hover { background:#4752c4; }
+  .audio-play-btn svg { width:16px; height:16px; }
+  .audio-wave {
+    display:flex; align-items:center; gap:2px; height:28px;
+    flex:1; cursor:pointer; min-width:110px;
+  }
+  .audio-bar {
+    width:3px; border-radius:2px; background:var(--text-3);
+    transition:background .1s;
+  }
+  .audio-bar.played { background:var(--accent); }
+  .audio-dur {
+    font-size:.78em; color:var(--text-3); font-variant-numeric:tabular-nums;
+    flex-shrink:0; min-width:30px; text-align:right;
+  }
+
+  .msg-reactions { display:flex; gap:4px; margin-top:6px; flex-wrap:wrap; }
+  .reaction {
+    padding:2px 8px; background:var(--bg-3); border:1px solid transparent;
+    border-radius:12px; font-size:.85em; cursor:pointer;
+    display:flex; align-items:center; gap:4px;
+  }
+  .reaction.mine { border-color:var(--accent); background:rgba(88,101,242,.18); }
+  .msg-actions { opacity:0; transition:opacity .15s; display:flex; gap:2px; align-items:flex-start; }
+  .msg-actions button {
+    background:var(--bg-2); border:1px solid var(--border); color:var(--text-2);
+    border-radius:4px; cursor:pointer; padding:4px 6px; font-size:.82em;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .msg-actions button:hover { color:var(--text-1); }
+  .msg-actions button.del-btn:hover { background:#ed4245; color:#fff; border-color:#ed4245; }
+  .msg-actions button svg { width:15px; height:15px; }
+
+  /* ---- Attachment preview ---- */
+  .attachment-bar {
+    display:none; align-items:center; gap:10px;
+    padding:8px 20px; background:var(--bg-2); border-top:1px solid var(--border);
+  }
+  .attachment-bar.show { display:flex; }
+  .attachment-bar img { height:56px; width:56px; object-fit:cover; border-radius:8px; }
+  .attachment-info { flex:1; font-size:.9em; color:var(--text-2); }
+  .attachment-remove {
+    background:transparent; border:none; color:var(--text-3);
+    cursor:pointer; font-size:1.1em; padding:4px 8px; border-radius:6px;
+  }
+  .attachment-remove:hover { background:var(--bg-3); color:#ed4245; }
+
+  /* ---- Composer ---- */
+  .composer {
+    padding:12px 20px; display:flex; gap:6px; align-items:flex-end;
+    border-top:1px solid var(--border); background:var(--bg-2);
+  }
+  .composer-normal {
+    display:flex; gap:6px; align-items:flex-end; flex:1; min-width:0;
+  }
+  .composer.recording .composer-normal { display:none !important; }
+  .composer textarea {
+    flex:1; padding:10px 14px; border:none; border-radius:8px;
+    background:var(--bg-3); color:var(--text-1); font-family:inherit;
+    font-size:1em; resize:none; min-height:40px; max-height:150px;
+  }
+  .composer textarea:focus { outline:2px solid var(--accent); }
+  .send-btn {
+    background:var(--accent); border:none; color:#fff;
+    padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .send-btn svg { width:18px; height:18px; }
+  .send-btn:hover { background:#4752c4; }
+
+  /* Voice recording bar inside composer */
+  .voice-rec-bar {
+    display:none; flex:1; align-items:center; gap:10px;
+    background:var(--bg-3); border-radius:8px; padding:6px 12px; min-height:40px;
+  }
+  .composer.recording .voice-rec-bar { display:flex !important; }
+  .voice-rec-dot {
+    width:10px; height:10px; border-radius:50%; background:#ed4245;
+    animation:pulse 1s infinite; flex-shrink:0;
+  }
+  .voice-rec-timer {
+    font-variant-numeric:tabular-nums; font-size:.9em; color:var(--text-1);
+    min-width:38px;
+  }
+  .voice-rec-wave {
+    display:flex; align-items:center; gap:3px; flex:1; height:24px; overflow:hidden;
+  }
+  .voice-rec-wave span {
+    width:3px; border-radius:2px; background:var(--accent);
+    height:6px; transition:height .06s linear;
+  }
+  .voice-cancel-btn, .voice-send-btn {
+    width:34px; height:34px; border-radius:50%; border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .voice-cancel-btn { background:transparent; color:var(--text-2); }
+  .voice-cancel-btn:hover { background:rgba(237,66,69,.18); color:#ed4245; }
+  .voice-send-btn { background:var(--accent); color:#fff; }
+  .voice-send-btn:hover { background:#4752c4; }
+  .voice-cancel-btn svg, .voice-send-btn svg { width:16px; height:16px; }
+
+  .rec-mic-select {
+    background:var(--bg-2); color:var(--text-1); border:1px solid var(--border);
+    border-radius:6px; padding:4px 6px; font-size:.78em; max-width:160px;
+    font-family:inherit;
+  }
+
+  /* ---- Sticker popup ---- */
+  .sticker-panel {
+    position:absolute; bottom:74px; left:20px; right:20px; max-width:440px;
+    background:var(--bg-2); border:1px solid var(--border); border-radius:12px;
+    padding:12px; display:none; z-index:50;
+    box-shadow:0 8px 28px rgba(0,0,0,.45);
+  }
+  .sticker-panel.open { display:block; }
+  .sticker-panel-header {
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:10px; font-size:.9em; color:var(--text-2);
+  }
+  .sticker-add-btn {
+    background:var(--accent); color:#fff; border:none; padding:6px 10px;
+    border-radius:6px; cursor:pointer; font-size:.85em; font-weight:600;
+  }
+  .sticker-grid {
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;
+    max-height:220px; overflow-y:auto;
+  }
+  .sticker-item {
+    position:relative; background:var(--bg-3); border-radius:8px;
+    padding:6px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; height:76px;
+  }
+  .sticker-item:hover { background:var(--bg-4); }
+  .sticker-item img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
+  .sticker-del {
+    position:absolute; top:-4px; right:-4px; width:20px; height:20px;
+    border-radius:50%; background:#ed4245; color:#fff; border:none;
+    font-size:.75em; cursor:pointer; display:none; align-items:center; justify-content:center;
+  }
+  .sticker-item:hover .sticker-del { display:flex; }
+  .sticker-empty { color:var(--text-3); font-size:.85em; padding:14px; text-align:center; }
+
+  /* ---- Right panel ---- */
+  .panel-title {
+    color:var(--text-3); font-size:.75em; text-transform:uppercase;
+    margin:0 0 8px; font-weight:700; letter-spacing:.5px;
+  }
+  .panel-box {
+    background:var(--bg-3); border-radius:8px; padding:10px 12px;
+    font-size:.9em; color:var(--text-2); margin-bottom:18px; line-height:1.45;
+  }
+  .member-row { display:flex; align-items:center; gap:8px; padding:4px 0; }
+  .member-dot { width:8px; height:8px; border-radius:50%; background:#6d6f78; margin-left:auto; flex-shrink:0; }
+  .member-row.online .member-dot { background:#3ba55c; }
+  .member-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .me-badge { font-size:.75em; color:var(--text-3); }
+  .user-del-btn {
+    background:transparent; border:none; color:var(--text-3);
+    cursor:pointer; padding:3px; border-radius:4px;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .user-del-btn svg { width:15px; height:15px; }
+  .user-del-btn:hover { background:#ed4245; color:#fff; }
+
+  /* ---- Modals ---- */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.65);
+    display:none; align-items:center; justify-content:center; z-index:200; padding:16px;
+  }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background:var(--bg-2); border-radius:12px; width:460px; max-width:100%;
+    max-height:90vh; overflow-y:auto; padding:22px; border:1px solid var(--border);
+  }
+  .modal h2 {
+    font-size:1.15em; margin-bottom:16px;
+    display:flex; justify-content:space-between; align-items:center; gap:8px;
+  }
+  .modal h2 .title-left { display:flex; align-items:center; gap:8px; }
+  .modal h2 .title-left svg { width:19px; height:19px; color:var(--text-2); }
+
+  .form-row { margin-bottom:14px; }
+  .form-row label { display:block; font-size:.85em; color:var(--text-2); margin-bottom:6px; }
+  .form-row input[type="text"],
+  .form-row input[type="password"],
+  .form-row select {
+    width:100%; padding:10px 12px; background:var(--bg-3); border:none;
+    border-radius:8px; color:var(--text-1); font-size:1em; font-family:inherit;
+  }
+  .form-row input:focus, .form-row select:focus { outline:2px solid var(--accent); }
+  .color-row { display:flex; align-items:center; gap:10px; }
+  .color-row input[type="color"] {
+    width:44px; height:36px; border:none; background:transparent; cursor:pointer;
+  }
+
+  .avatar-edit-row { display:flex; align-items:center; gap:12px; }
+  .avatar-preview-big {
+    width:64px; height:64px; border-radius:50%; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:1.5em; color:#fff; flex-shrink:0;
+  }
+  .avatar-preview-big img { width:100%; height:100%; object-fit:cover; display:block; }
+
+  .settings-row {
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 0; border-bottom:1px solid var(--border);
+  }
+  .settings-row:last-child { border-bottom:none; }
+  .toggle-group { display:flex; gap:6px; }
+  .toggle-group button {
+    padding:6px 10px; border:1px solid var(--border); background:transparent;
+    color:var(--text-1); border-radius:6px; cursor:pointer; font-size:.85em;
+  }
+  .toggle-group button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
+  .modal-actions button {
+    padding:10px 16px; border-radius:8px; border:none; cursor:pointer; font-weight:600;
+  }
+  .btn-cancel { background:var(--bg-3); color:var(--text-1); }
+
+  /* ---- Circle recorder (Telegram style) ---- */
+  .circle-modal {
+    background:#1c1d22; border-radius:20px; width:350px; max-width:100%;
+    padding:18px 20px 22px; border:1px solid rgba(255,255,255,.08);
+    color:#f2f3f5; box-shadow:0 18px 48px rgba(0,0,0,.65);
+  }
+  .circle-modal-header {
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:14px;
+  }
+  .circle-modal-title { font-weight:600; font-size:15px; color:#f2f3f5; }
+  .circ-icon-btn {
+    width:34px; height:34px; border-radius:50%;
+    background:rgba(255,255,255,.08); border:none; color:#e3e5e8;
+    cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0;
+  }
+  .circ-icon-btn:hover { background:rgba(255,255,255,.16); }
+  .circ-icon-btn svg { width:17px; height:17px; display:block; }
+
+  .circle-stage { display:flex; justify-content:center; margin:4px 0 16px; }
+  .circle-preview-wrap {
+    width:236px; height:236px; border-radius:50%; overflow:hidden;
+    background:#000; position:relative;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 0 3px rgba(255,255,255,.12);
+    transition:box-shadow .2s;
+  }
+  .circle-preview-wrap.recording {
+    box-shadow:0 0 0 3px #ed4245, 0 0 0 7px rgba(237,66,69,.22);
+    animation:recPulse 1.4s infinite;
+  }
+  @keyframes recPulse {
+    0%,100% { box-shadow:0 0 0 3px #ed4245, 0 0 0 7px rgba(237,66,69,.22); }
+    50% { box-shadow:0 0 0 3px #ed4245, 0 0 0 12px rgba(237,66,69,.06); }
+  }
+  .circle-preview-wrap video { width:100%; height:100%; object-fit:cover; display:block; }
+  .circle-camera-off {
+    color:#80848e; font-size:13px; text-align:center; padding:0 24px; line-height:1.4;
+  }
+  .circle-timer-pill {
+    position:absolute; bottom:14px; left:50%; transform:translateX(-50%);
+    background:rgba(0,0,0,.65); color:#fff; font-size:12px; font-weight:600;
+    padding:3px 10px; border-radius:12px; font-variant-numeric:tabular-nums;
+    display:none;
+  }
+  .circle-timer-pill.show { display:block; }
+
+  .circle-controls-row {
+    display:flex; align-items:center; justify-content:center; gap:22px;
+  }
+  .circ-main-btn {
+    width:68px; height:68px; border-radius:50%; border:none; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:0; transition:transform .12s;
+  }
+  .circ-main-btn:active { transform:scale(.94); }
+  .circ-record-btn {
+    background:rgba(255,255,255,.12);
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.25);
+  }
+  .circ-record-btn .inner-dot {
+    width:44px; height:44px; border-radius:50%; background:#ed4245;
+  }
+  .circ-stop-btn {
+    background:rgba(237,66,69,.2);
+    box-shadow:inset 0 0 0 3px #ed4245;
+  }
+  .circ-stop-btn .inner-square {
+    width:22px; height:22px; border-radius:5px; background:#ed4245;
+  }
+  .circ-side-btn {
+    width:46px; height:46px; border-radius:50%; border:none; cursor:pointer;
+    background:rgba(255,255,255,.08); color:#e3e5e8; padding:0;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .circ-side-btn:hover { background:rgba(255,255,255,.16); }
+  .circ-side-btn svg { width:20px; height:20px; }
+  .circ-side-spacer { width:46px; height:46px; }
+
+  .circle-preview-actions { display:none; gap:10px; justify-content:center; align-items:center; }
+  .circle-preview-actions.show { display:flex; }
+  .circ-pill-btn {
+    border:none; border-radius:20px; padding:10px 18px; cursor:pointer;
+    font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:6px;
+  }
+  .circ-retake-btn { background:rgba(255,255,255,.1); color:#f2f3f5; }
+  .circ-retake-btn:hover { background:rgba(255,255,255,.18); }
+  .circ-send-btn { background:#5865f2; color:#fff; }
+  .circ-send-btn:hover { background:#4752c4; }
+
+  .circle-hint {
+    text-align:center; font-size:12px; color:#80848e; margin-top:14px; min-height:16px;
+  }
+
+  /* ---- Lightbox ---- */
+  .lightbox {
+    position:fixed; inset:0; background:rgba(0,0,0,.9); z-index:300;
+    display:none; align-items:center; justify-content:center; padding:20px;
+  }
+  .lightbox.open { display:flex; }
+  .lightbox img, .lightbox video { max-width:95vw; max-height:90vh; border-radius:8px; }
+  .lightbox-close {
+    position:absolute; top:16px; right:20px; background:transparent; border:none;
+    color:#fff; font-size:2em; cursor:pointer;
+  }
+
+  .back-btn { display:none; }
+
+  @media (max-width: 768px) {
+    #appScreen { flex-direction:column; }
+    .sidebar, .main { width:100%; height:100%; }
+    .right-panel { display:none; }
+    #appScreen.view-chat .sidebar { display:none; }
+    #appScreen.view-list .main { display:none; }
+    .back-btn { display:inline-flex; }
+    .messages { padding:12px 10px; }
+    .composer { padding:8px 10px; gap:4px; }
+    .msg-actions { opacity:1; }
+    .msg-image { max-width:240px; }
+    .circle-msg { width:150px; height:150px; }
+    .sticker-panel { left:10px; right:10px; bottom:66px; }
+    .msg-audio { max-width:100%; }
+    .rec-mic-select { display:none; }
+  }
+
+  ::-webkit-scrollbar { width:8px; }
+  ::-webkit-scrollbar-thumb { background:var(--bg-3); border-radius:4px; }
+  @media (max-width:768px) { ::-webkit-scrollbar { width:0; } }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <h1>DM</h1>
+    <input type="text" id="loginUsername" placeholder="Имя" autocomplete="off">
+    <input type="password" id="loginPin" placeholder="4-значный пароль" maxlength="4" inputmode="numeric">
+    <button class="btn-primary" onclick="doLogin()">Войти</button>
+    <button class="btn-ghost" onclick="doRegister()">Создать аккаунт</button>
+    <div class="error-msg" id="loginError"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appScreen" class="view-list" style="display:none">
+  <div class="sidebar">
+    <div class="app-header">
+      <span>DM</span>
+      <button class="icon-btn" title="Настройки" onclick="openSettings()" id="headerGearBtn"></button>
+    </div>
+    <div class="threads" id="threadsList"></div>
+    <button class="new-thread-btn" onclick="createThread()">+ Создать ветку</button>
+  </div>
+
+  <div class="main">
+    <div class="chat-header">
+      <button class="icon-btn back-btn" onclick="showList()" id="backBtn" title="Назад"></button>
+      <div class="title-wrap">
+        <h2 id="chatTitle">Выберите ветку</h2>
+        <div class="subtitle" id="chatSubtitle"></div>
+      </div>
+      <button class="icon-btn" id="pinCurrentBtn" title="Закрепить ветку" onclick="togglePinCurrent()"></button>
+      <button class="icon-btn danger" id="deleteCurrentBtn" title="Удалить ветку" onclick="deleteCurrentThread()" style="visibility:hidden"></button>
+      <button class="icon-btn" title="Настройки" onclick="openSettings()" id="chatGearBtn"></button>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="sticker-panel" id="stickerPanel">
+      <div class="sticker-panel-header">
+        <span>Стикеры</span>
+        <button class="sticker-add-btn" onclick="document.getElementById('stickerAddInput').click()">+ Добавить</button>
+      </div>
+      <div class="sticker-grid" id="stickerGrid"></div>
+      <input type="file" id="stickerAddInput" accept="image/png,image/webp,image/gif,image/jpeg" style="display:none">
+    </div>
+
+    <div class="attachment-bar" id="attachmentBar">
+      <img id="attachmentPreview" alt="">
+      <div class="attachment-info">Изображение готово к отправке</div>
+      <button class="attachment-remove" onclick="clearAttachment()">✕</button>
+    </div>
+
+    <div class="composer" id="composer">
+      <div class="composer-normal">
+        <button class="icon-btn" id="imageBtn" title="Картинка из галереи"></button>
+        <button class="icon-btn" id="stickerBtn" title="Стикеры"></button>
+        <button class="icon-btn" id="circleBtn" title="Записать кружок"></button>
+        <textarea id="msgInput" placeholder="Написать сообщение..." rows="1"></textarea>
+        <button class="icon-btn" id="voiceBtn" title="Голосовое сообщение"></button>
+        <button class="send-btn" onclick="sendMessage()" title="Отправить" id="sendBtn"></button>
+      </div>
+
+      <div class="voice-rec-bar" id="voiceRecBar">
+        <button class="voice-cancel-btn" onclick="cancelVoiceRecording()" title="Отмена" id="voiceCancelBtn"></button>
+        <span class="voice-rec-dot"></span>
+        <span class="voice-rec-timer" id="voiceRecTimer">0:00</span>
+        <select class="rec-mic-select" id="voiceMicSelect" title="Микрофон"></select>
+        <div class="voice-rec-wave" id="voiceRecWave">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <button class="voice-send-btn" onclick="stopVoiceAndSend()" title="Отправить" id="voiceSendBtn"></button>
+      </div>
+    </div>
+
+    <input type="file" id="imageInput" accept="image/*" style="display:none">
+  </div>
+
+  <div class="right-panel">
+    <div class="panel-title">О ветке</div>
+    <div class="panel-box" id="threadInfo">—</div>
+    <div class="panel-title" id="membersTitle">Участники</div>
+    <div id="membersList"></div>
+    <div class="panel-title" style="margin-top:18px">Вы</div>
+    <div id="meInfo"></div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>
+      <span class="title-left"><span id="modalGearIcon"></span> Настройки</span>
+      <button class="icon-btn" onclick="closeSettings()" id="modalCloseBtn"></button>
+    </h2>
+
+    <div class="form-row">
+      <label>Аватар</label>
+      <div class="avatar-edit-row">
+        <div class="avatar-preview-big" id="avatarPreviewBig">A</div>
+        <div style="display:flex; flex-direction:column; gap:6px; flex:1">
+          <button class="btn-ghost" style="padding:8px 12px; border-radius:6px; cursor:pointer" onclick="document.getElementById('avatarInput').click()">Загрузить аватар</button>
+          <button class="btn-ghost" style="padding:8px 12px; border-radius:6px; cursor:pointer" onclick="removeAvatar()">Убрать аватар</button>
+        </div>
+      </div>
+      <input type="file" id="avatarInput" accept="image/*" style="display:none">
+    </div>
+
+    <div class="form-row">
+      <label>Имя пользователя</label>
+      <input type="text" id="setUsername" autocomplete="off">
+    </div>
+
+    <div class="form-row">
+      <label>Цвет фона (если нет аватарки)</label>
+      <div class="color-row">
+        <input type="color" id="setColor" value="#5865f2">
+        <span style="font-size:.85em; color:var(--text-3)">Цвет кружка</span>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <label>Новый 4-значный пароль (оставьте пустым, чтобы не менять)</label>
+      <input type="password" id="setPin" maxlength="4" inputmode="numeric" placeholder="••••">
+    </div>
+
+    <div class="form-row">
+      <label>Микрофон (для ПК)</label>
+      <div style="display:flex; gap:8px">
+        <select id="setMicSelect" style="flex:1"></select>
+        <button class="btn-ghost" onclick="refreshMicList(true)" style="padding:8px 12px; border-radius:8px; cursor:pointer; white-space:nowrap">Обновить</button>
+      </div>
+      <div style="margin-top:6px; font-size:.78em; color:var(--text-3)">Выберите рабочий микрофон, если голосовые без звука</div>
+    </div>
+
+    <div class="form-row" id="profileError" style="color:#ed4245; font-size:.9em; display:none"></div>
+
+    <div class="modal-actions" style="margin-bottom:16px">
+      <button class="btn-primary" onclick="saveProfile()">Сохранить профиль</button>
+    </div>
+
+    <div class="settings-row">
+      <span>Тема</span>
+      <div class="toggle-group" id="themeToggle">
+        <button data-theme="dark">Тёмная</button>
+        <button data-theme="light">Светлая</button>
+      </div>
+    </div>
+
+    <div class="settings-row">
+      <span>Размер текста</span>
+      <div class="toggle-group" id="fontToggle">
+        <button data-size="13">S</button>
+        <button data-size="15">M</button>
+        <button data-size="18">L</button>
+      </div>
+    </div>
+
+    <div class="settings-row">
+      <span>Уведомления</span>
+      <div class="toggle-group" id="notifToggle">
+        <button data-notif="on">Вкл</button>
+        <button data-notif="off">Выкл</button>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="logout()">Выйти из аккаунта</button>
+    </div>
+  </div>
+</div>
+
+<!-- CIRCLE MODAL (Telegram-style) -->
+<div class="modal-overlay" id="circleModal">
+  <div class="circle-modal">
+    <div class="circle-modal-header">
+      <span class="circle-modal-title">Видеокружок</span>
+      <button class="circ-icon-btn" onclick="closeCircleModal()" id="circleCloseBtn"></button>
+    </div>
+
+    <div class="circle-stage">
+      <div class="circle-preview-wrap" id="circlePreviewWrap">
+        <video id="circlePreview" autoplay playsinline muted></video>
+        <div class="circle-camera-off" id="circleCameraOff" style="display:none">Камера недоступна<br>Можно выбрать видео или фото с устройства</div>
+        <div class="circle-timer-pill" id="circleTimer">0:00</div>
+      </div>
+    </div>
+
+    <div class="circle-controls-row" id="circleIdleControls">
+      <button class="circ-side-btn" onclick="document.getElementById('circleFileInput').click()" title="Видео/фото с устройства" id="circleGalleryBtn"></button>
+      <button class="circ-main-btn circ-record-btn" onclick="startCircleRecording()" title="Записать" id="circleRecordBtn">
+        <span class="inner-dot"></span>
+      </button>
+      <button class="circ-side-btn" onclick="switchCircleCamera()" title="Сменить камеру" id="circleFlipBtn"></button>
+    </div>
+
+    <div class="circle-controls-row" id="circleRecControls" style="display:none">
+      <button class="circ-side-btn" onclick="cancelCircleRecording()" title="Отменить" id="circleCancelRecBtn"></button>
+      <button class="circ-main-btn circ-stop-btn" onclick="stopCircleRecording()" title="Остановить" id="circleStopBtn">
+        <span class="inner-square"></span>
+      </button>
+      <div class="circ-side-spacer"></div>
+    </div>
+
+    <div class="circle-preview-actions" id="circlePreviewActions">
+      <button class="circ-pill-btn circ-retake-btn" onclick="retakeCircle()">Переснять</button>
+      <button class="circ-pill-btn circ-send-btn" onclick="sendRecordedCircle()" id="circleSendBtn">Отправить</button>
+    </div>
+
+    <div class="circle-hint" id="circleHint">Нажмите кнопку записи или выберите файл</div>
+    <input type="file" id="circleFileInput" accept="video/*,image/*" style="display:none">
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <div id="lightboxContent"></div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const ICONS = {
+    pin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(45deg)">
+      <path d="M12 17v5"/>
+      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+    </svg>`,
+    pinPinned: `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(45deg)">
+      <path d="M12 17v5"/>
+      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+    </svg>`,
+    gear: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>`,
+    trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+      <path d="M10 11v6"/><path d="M14 11v6"/>
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+    </svg>`,
+    back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="19" y1="12" x2="5" y2="12"/>
+      <polyline points="12 19 5 12 12 5"/>
+    </svg>`,
+    close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>`,
+    send: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="22" y1="2" x2="11" y2="13"/>
+      <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+    </svg>`,
+    image: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+      <circle cx="8.5" cy="8.5" r="1.5"/>
+      <polyline points="21 15 16 10 5 21"/>
+    </svg>`,
+    sticker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/>
+      <path d="M15 3v6h6"/>
+      <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+      <line x1="9" y1="9" x2="9.01" y2="9"/>
+      <line x1="15" y1="9" x2="15.01" y2="9"/>
+    </svg>`,
+    circle: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/>
+      <circle cx="12" cy="12" r="3" fill="currentColor"/>
+    </svg>`,
+    mic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+      <line x1="12" y1="19" x2="12" y2="22"/>
+    </svg>`,
+    play: `<svg viewBox="0 0 24 24" fill="currentColor">
+      <polygon points="6 4 20 12 6 20 6 4"/>
+    </svg>`,
+    pause: `<svg viewBox="0 0 24 24" fill="currentColor">
+      <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+    </svg>`,
+    flip: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M17 1l4 4-4 4"/>
+      <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+      <path d="M7 23l-4-4 4-4"/>
+      <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+    </svg>`,
+    gallery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <circle cx="8.5" cy="8.5" r="1.5"/>
+      <polyline points="21 15 16 10 5 21"/>
+    </svg>`
+  };
+
+  let socket = null;
+  let me = null;
+  let threads = [];
+  let users = [];
+  let stickers = [];
+  let onlineIds = new Set();
+  let currentThreadId = null;
+  let messages = [];
+  let pendingImage = null;
+
+  // Mic selection
+  let selectedMicId = localStorage.getItem('selectedMicId') || '';
+  let micDevices = [];
+
+  // Circle state
+  let circleFacing = 'user';
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let recordedChunks = [];
+  let circleStartTime = 0;
+  let circleTimerInterval = null;
+  let recordedCircleBlob = null;
+  let recordedCircleDuration = 0;
+  let circlePreviewObjectUrl = null;
+
+  // Voice state
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let voiceStartTime = 0;
+  let voiceTimerInterval = null;
+  let isRecordingVoice = false;
+  let voiceAudioCtx = null;
+  let voiceAnalyser = null;
+  let voiceMeterRaf = null;
+
+  const audioPlayers = new Map();
+  const EMOJIS = ['👍', '❤️', '😂', '🔥', '😮'];
+
+  function initStaticIcons() {
+    document.getElementById('headerGearBtn').innerHTML = ICONS.gear;
+    document.getElementById('chatGearBtn').innerHTML = ICONS.gear;
+    document.getElementById('backBtn').innerHTML = ICONS.back;
+    document.getElementById('sendBtn').innerHTML = ICONS.send;
+    document.getElementById('modalGearIcon').innerHTML = ICONS.gear;
+    document.getElementById('modalCloseBtn').innerHTML = ICONS.close;
+    document.getElementById('deleteCurrentBtn').innerHTML = ICONS.trash;
+    document.getElementById('imageBtn').innerHTML = ICONS.image;
+    document.getElementById('stickerBtn').innerHTML = ICONS.sticker;
+    document.getElementById('circleBtn').innerHTML = ICONS.circle;
+    document.getElementById('voiceBtn').innerHTML = ICONS.mic;
+    document.getElementById('voiceCancelBtn').innerHTML = ICONS.close;
+    document.getElementById('voiceSendBtn').innerHTML = ICONS.send;
+
+    document.getElementById('circleCloseBtn').innerHTML = ICONS.close;
+    document.getElementById('circleGalleryBtn').innerHTML = ICONS.gallery;
+    document.getElementById('circleFlipBtn').innerHTML = ICONS.flip;
+    document.getElementById('circleCancelRecBtn').innerHTML = ICONS.close;
+  }
+  initStaticIcons();
+
+  // ---- Microphones ----
+  async function refreshMicList(forcePerm = false) {
+    try {
+      if (forcePerm && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+          tmp.getTracks().forEach(t => t.stop());
+        } catch {}
+      }
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      micDevices = devices.filter(d => d.kind === 'audioinput');
+
+      const fillSelect = (sel, allowDefault=true) => {
+        if (!sel) return;
+        sel.innerHTML = '';
+        if (allowDefault) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'По умолчанию';
+          sel.appendChild(opt);
+        }
+        micDevices.forEach((d, idx) => {
+          const opt = document.createElement('option');
+          opt.value = d.deviceId;
+          opt.textContent = d.label || `Микрофон ${idx + 1}`;
+          sel.appendChild(opt);
+        });
+        // Если сохранённый не найден — сбросить
+        if (selectedMicId && !micDevices.some(d => d.deviceId === selectedMicId)) {
+          selectedMicId = '';
+          localStorage.removeItem('selectedMicId');
+        }
+        sel.value = selectedMicId;
+      };
+
+      fillSelect(document.getElementById('setMicSelect'));
+      fillSelect(document.getElementById('voiceMicSelect'), false);
+    } catch (e) {
+      console.warn('Mic list error', e);
+    }
+  }
+
+  function syncMicSelects() {
+    const setSel = document.getElementById('setMicSelect');
+    const voiceSel = document.getElementById('voiceMicSelect');
+    if (setSel) setSel.value = selectedMicId;
+    if (voiceSel) {
+      // если в voiceSelect нет опции "По умолчанию", ставим первый попавшийся или selected
+      if (selectedMicId && micDevices.some(d => d.deviceId === selectedMicId)) {
+        voiceSel.value = selectedMicId;
+      } else if (voiceSel.options.length) {
+        voiceSel.value = voiceSel.options[0].value;
+      }
+    }
+  }
+
+  function onMicChanged(deviceId) {
+    selectedMicId = deviceId || '';
+    if (selectedMicId) localStorage.setItem('selectedMicId', selectedMicId);
+    else localStorage.removeItem('selectedMicId');
+    syncMicSelects();
+  }
+
+  document.getElementById('setMicSelect').addEventListener('change', (e) => {
+    onMicChanged(e.target.value);
+  });
+  document.getElementById('voiceMicSelect').addEventListener('change', (e) => {
+    onMicChanged(e.target.value);
+  });
+
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', () => refreshMicList(false));
+  }
+
+  function getAudioConstraints() {
+    if (selectedMicId) {
+      return { deviceId: { exact: selectedMicId }, echoCancellation: true, noiseSuppression: true };
+    }
+    return { echoCancellation: true, noiseSuppression: true };
+  }
+
+  function avatarHtml(user, extraClass='') {
+    const name = (user.username || '?').trim();
+    const initial = name ? name[0].toUpperCase() : '?';
+    if (user.avatar) {
+      return `<div class="avatar ${extraClass}"><img src="${escapeHtml(user.avatar)}" alt=""></div>`;
+    }
+    return `<div class="avatar ${extraClass}" style="background:${user.color || '#5865f2'}">${escapeHtml(initial)}</div>`;
+  }
+
+  async function api(path, method='GET', body=null) {
+    const opts = { method, headers: { 'Content-Type':'application/json' } };
+    const token = localStorage.getItem('token');
+    if (token) opts.headers.Authorization = 'Bearer ' + token;
+    if (body) opts.body = JSON.stringify(body);
+    const r = await fetch(path, opts);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Ошибка');
+    return data;
+  }
+
+  async function doLogin() {
+    const username = document.getElementById('loginUsername').value.trim();
+    const pin = document.getElementById('loginPin').value.trim();
+    document.getElementById('loginError').textContent = '';
+    try {
+      const data = await fetch('/api/login', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ username, pin })
+      }).then(r => r.json().then(d => ({ ok:r.ok, d })));
+      if (!data.ok) throw new Error(data.d.error || 'Ошибка входа');
+      localStorage.setItem('token', data.d.token);
+      me = data.d.user;
+      enterApp();
+    } catch (e) {
+      document.getElementById('loginError').textContent = e.message;
+    }
+  }
+
+  async function doRegister() {
+    const username = document.getElementById('loginUsername').value.trim();
+    const pin = document.getElementById('loginPin').value.trim();
+    document.getElementById('loginError').textContent = '';
+    try {
+      const data = await fetch('/api/register', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ username, pin })
+      }).then(r => r.json().then(d => ({ ok:r.ok, d })));
+      if (!data.ok) throw new Error(data.d.error || 'Ошибка регистрации');
+      localStorage.setItem('token', data.d.token);
+      me = data.d.user;
+      enterApp();
+    } catch (e) {
+      document.getElementById('loginError').textContent = e.message;
+    }
+  }
+
+  async function tryAutoLogin() {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    try {
+      const r = await fetch('/api/me', { headers:{ Authorization:'Bearer '+token } });
+      if (!r.ok) { localStorage.removeItem('token'); return; }
+      me = await r.json();
+      enterApp();
+    } catch { }
+  }
+
+  async function enterApp() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'flex';
+
+    refreshMicList(false);
+
+    socket = io({ auth: { token: localStorage.getItem('token') } });
+
+    socket.on('new_message', onNewMessage);
+    socket.on('reactions_updated', onReactionsUpdated);
+    socket.on('message_deleted', onMessageDeleted);
+    socket.on('stickers_updated', (list) => {
+      stickers = list;
+      renderStickers();
+    });
+    socket.on('account_deleted', () => {
+      alert('Ваш аккаунт был удалён.');
+      localStorage.removeItem('token');
+      location.reload();
+    });
+    socket.on('user_deleted', ({ userId }) => {
+      users = users.filter(u => u.id !== userId);
+      renderRightPanel();
+      if (currentThreadId) {
+        messages = messages.filter(m => m.user_id !== userId);
+        renderMessages();
+      }
+    });
+    socket.on('thread_deleted', ({ threadId }) => {
+      threads = threads.filter(t => t.id !== threadId);
+      if (currentThreadId === threadId) {
+        currentThreadId = null;
+        messages = [];
+        stopAllAudio();
+        renderMessages();
+        renderHeader();
+        if (window.innerWidth <= 768) showList();
+        else if (threads.length) selectThread(threads[0].id);
+      }
+      renderThreads();
+    });
+    socket.on('thread_created', async (t) => {
+      await refreshThreads();
+      if (t && t.id) selectThread(t.id);
+    });
+    socket.on('thread_updated', async () => {
+      await refreshThreads();
+      renderHeader();
+      renderRightPanel();
+    });
+    socket.on('threads_updated', refreshThreads);
+    socket.on('presence_update', (ids) => {
+      onlineIds = new Set(ids);
+      renderRightPanel();
+    });
+    socket.on('users_updated', (list) => {
+      users = list;
+      renderRightPanel();
+    });
+    socket.on('profile_updated', ({ user }) => {
+      if (me && me.id === user.id) {
+        me = user;
+        renderMe();
+      }
+      users = users.map(u => u.id === user.id ? { ...u, ...user } : u);
+      messages = messages.map(m => m.user_id === user.id ? {
+        ...m, username: user.username, color: user.color, avatar: user.avatar, is_admin: user.is_admin
+      } : m);
+      renderRightPanel();
+      if (currentThreadId) renderMessages();
+    });
+
+    await refreshThreads();
+    users = await api('/api/users');
+    stickers = await api('/api/stickers');
+    renderThreads();
+    renderMe();
+    renderRightPanel();
+    renderStickers();
+
+    if (window.innerWidth > 768 && threads.length) {
+      const sys = threads.find(t => t.id === 'system-logins') || threads[0];
+      selectThread(sys.id);
+    }
+  }
+
+  async function refreshThreads() {
+    threads = await api('/api/threads');
+    renderThreads();
+  }
+
+  function renderMe() {
+    document.getElementById('meInfo').innerHTML = `
+      <div class="member-row">
+        ${avatarHtml(me, 'sm')}
+        <span class="member-name">${escapeHtml(me.username)}</span>
+        ${me.is_admin ? '<span class="creator-badge">creator</span>' : '<span class="me-badge">вы</span>'}
+      </div>
+      <button class="btn-ghost" style="width:100%; margin-top:8px; padding:8px; border-radius:6px; cursor:pointer" onclick="openSettings()">Редактировать</button>
+    `;
+  }
+
+  function renderThreads() {
+    const el = document.getElementById('threadsList');
+    el.innerHTML = '';
+
+    const makeRow = (t) => {
+      const div = document.createElement('div');
+      div.className = 'thread' + (t.id === currentThreadId ? ' active' : '');
+      const preview = t.last_message ? escapeHtml(t.last_message) : (t.is_system ? 'Системная ветка' : 'Нет сообщений');
+
+      const info = document.createElement('div');
+      info.className = 'thread-info';
+      info.innerHTML = `
+        <div class="thread-name">
+          <span class="hash-icon">#</span>
+          <span>${escapeHtml(t.name)}</span>
+          ${t.is_pinned ? '<span style="display:inline-flex; align-items:center; width:14px; height:14px; color:var(--text-3)">' + ICONS.pinPinned + '</span>' : ''}
+        </div>
+        <div class="thread-preview">${preview}</div>
+      `;
+      div.appendChild(info);
+
+      if (!t.is_system) {
+        const pinBtn = document.createElement('button');
+        pinBtn.className = 'thread-pin-btn' + (t.is_pinned ? ' pinned' : '');
+        pinBtn.title = t.is_pinned ? 'Открепить' : 'Закрепить';
+        pinBtn.innerHTML = t.is_pinned ? ICONS.pinPinned : ICONS.pin;
+        pinBtn.onclick = (e) => {
+          e.stopPropagation();
+          socket.emit('pin_thread', { threadId: t.id });
+        };
+        div.appendChild(pinBtn);
+      }
+
+      div.onclick = () => selectThread(t.id);
+      return div;
+    };
+
+    const pinned = threads.filter(t => t.is_pinned);
+    const rest = threads.filter(t => !t.is_pinned);
+
+    const addSection = (title, list) => {
+      if (!list.length) return;
+      const label = document.createElement('div');
+      label.className = 'section-label';
+      label.textContent = title;
+      el.appendChild(label);
+      list.forEach(t => el.appendChild(makeRow(t)));
+    };
+
+    addSection('📌 Закреплённые', pinned);
+    addSection('Все ветки', rest);
+  }
+
+  function renderHeader() {
+    const t = threads.find(x => x.id === currentThreadId);
+    document.getElementById('chatTitle').textContent = t ? t.name : 'Выберите ветку';
+    const sub = document.getElementById('chatSubtitle');
+    if (t) {
+      const type = t.is_system ? 'Системная ветка' : (t.is_pinned ? 'Закреплена' : 'Обычная ветка');
+      sub.textContent = type;
+    } else {
+      sub.textContent = '';
+    }
+
+    const pinBtn = document.getElementById('pinCurrentBtn');
+    const delBtn = document.getElementById('deleteCurrentBtn');
+
+    if (t && !t.is_system) {
+      pinBtn.style.visibility = 'visible';
+      pinBtn.innerHTML = t.is_pinned ? ICONS.pinPinned : ICONS.pin;
+      pinBtn.title = t.is_pinned ? 'Открепить ветку' : 'Закрепить ветку';
+      pinBtn.style.color = t.is_pinned ? 'var(--text-1)' : '';
+    } else {
+      pinBtn.style.visibility = 'hidden';
+    }
+
+    if (me && me.is_admin && t && !t.is_system) {
+      delBtn.style.visibility = 'visible';
+    } else {
+      delBtn.style.visibility = 'hidden';
+    }
+  }
+
+  function renderRightPanel() {
+    const t = threads.find(x => x.id === currentThreadId);
+    const info = document.getElementById('threadInfo');
+    if (t) {
+      const type = t.is_system ? 'Системная (всегда закреплена)' : (t.is_pinned ? 'Публичная · Закреплена' : 'Публичная · Обычная');
+      info.innerHTML = `
+        <b># ${escapeHtml(t.name)}</b><br>
+        ${type}<br>
+        Сообщений в ветке: ${t.id === currentThreadId ? messages.length : '—'}
+      `;
+    } else {
+      info.textContent = 'Ветка не выбрана';
+    }
+
+    const onlineCount = users.filter(u => onlineIds.has(u.id)).length;
+    document.getElementById('membersTitle').textContent = `Участники · онлайн ${onlineCount} из ${users.length}`;
+
+    const list = document.getElementById('membersList');
+    list.innerHTML = '';
+    users.forEach(u => {
+      const isOnline = onlineIds.has(u.id);
+      const row = document.createElement('div');
+      row.className = 'member-row' + (isOnline ? ' online' : '');
+      row.innerHTML = `
+        ${avatarHtml(u, 'sm')}
+        <span class="member-name">${escapeHtml(u.username)}${me && u.id === me.id ? ' (вы)' : ''}</span>
+        ${u.is_admin ? '<span class="creator-badge">creator</span>' : ''}
+        <span class="member-dot" title="${isOnline ? 'Онлайн' : 'Оффлайн'}"></span>
+      `;
+
+      if (me && me.is_admin && u.id !== me.id) {
+        const delBtn = document.createElement('button');
+        delBtn.className = 'user-del-btn';
+        delBtn.title = 'Удалить пользователя';
+        delBtn.innerHTML = ICONS.trash;
+        delBtn.onclick = () => deleteUser(u.id, u.username);
+        row.appendChild(delBtn);
+      }
+
+      list.appendChild(row);
+    });
+  }
+
+  async function selectThread(id) {
+    cancelVoiceRecording();
+    stopAllAudio();
+    currentThreadId = id;
+    renderThreads();
+    renderHeader();
+
+    if (window.innerWidth <= 768) {
+      document.getElementById('appScreen').classList.remove('view-list');
+      document.getElementById('appScreen').classList.add('view-chat');
+    }
+
+    messages = await api(`/api/threads/${id}/messages`);
+    renderMessages();
+    renderRightPanel();
+  }
+
+  function formatDuration(sec) {
+    sec = Math.max(0, Math.round(sec || 0));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function createMessageElement(m) {
+    const div = document.createElement('div');
+    div.className = 'message';
+    div.dataset.id = m.id;
+
+    const grouped = {};
+    (m.reactions || []).forEach(r => { grouped[r.emoji] = (grouped[r.emoji] || 0) + 1; });
+
+    const reactionsHtml = Object.entries(grouped).map(([emoji, count]) => {
+      const mine = (m.reactions || []).some(r => r.emoji === emoji && r.userId === me.id);
+      return `<div class="reaction ${mine ? 'mine' : ''}" onclick="toggleReaction('${m.id}','${emoji}')">${emoji} ${count}</div>`;
+    }).join('');
+
+    const canDelete = me && (
+      me.is_admin ||
+      (m.user_id === me.id && m.thread_id !== 'system-logins')
+    );
+    const delBtnHtml = canDelete
+      ? `<button class="del-btn" title="Удалить сообщение" onclick="deleteMessage('${m.id}')">${ICONS.trash}</button>`
+      : '';
+
+    const msgType = m.type || 'text';
+    let contentHtml = '';
+
+    if (msgType === 'image' && m.media_url) {
+      contentHtml += `<img class="msg-image" src="${escapeHtml(m.media_url)}" onclick="openLightbox('${escapeHtml(m.media_url)}', 'image')">`;
+      if (m.text) contentHtml += `<div class="msg-text">${escapeHtml(m.text)}</div>`;
+    } else if (msgType === 'sticker' && m.media_url) {
+      contentHtml += `<div class="msg-sticker" onclick="openLightbox('${escapeHtml(m.media_url)}', 'image')"><img src="${escapeHtml(m.media_url)}" alt="sticker"></div>`;
+    } else if (msgType === 'circle' && m.media_url) {
+      const dur = m.duration ? Math.round(m.duration) : 0;
+      const isVideo = /\.(webm|mp4|mov|mkv)$/i.test(m.media_url);
+      if (isVideo) {
+        contentHtml += `
+          <div class="circle-msg" onclick="toggleCircleVideo(this)">
+            <video src="${escapeHtml(m.media_url)}" playsinline loop preload="metadata"></video>
+            <div class="circle-overlay">▶</div>
+            ${dur ? `<span class="circle-badge">${dur} сек</span>` : ''}
+          </div>
+        `;
+      } else {
+        contentHtml += `<div class="circle-msg"><img src="${escapeHtml(m.media_url)}" alt="circle"></div>`;
+      }
+      if (m.text) contentHtml += `<div class="msg-text">${escapeHtml(m.text)}</div>`;
+    } else if (msgType === 'audio' && m.media_url) {
+      const dur = Math.max(1, Math.round(m.duration || 0));
+      const bars = [];
+      let seed = 0;
+      for (let i = 0; i < m.id.length; i++) seed = (seed * 31 + m.id.charCodeAt(i)) >>> 0;
+      const totalBars = 28;
+      for (let i = 0; i < totalBars; i++) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const h = 6 + (seed % 18);
+        bars.push(`<span class="audio-bar" data-index="${i}" style="height:${h}px"></span>`);
+      }
+      contentHtml += `
+        <div class="msg-audio" data-msg-id="${m.id}">
+          <button class="audio-play-btn" onclick="toggleAudioPlayback('${m.id}', '${escapeHtml(m.media_url)}')" id="audio-btn-${m.id}">${ICONS.play}</button>
+          <div class="audio-wave" onclick="seekAudio(event, '${m.id}')">${bars.join('')}</div>
+          <span class="audio-dur" id="audio-dur-${m.id}">${formatDuration(dur)}</span>
+        </div>
+      `;
+      if (m.text) contentHtml += `<div class="msg-text">${escapeHtml(m.text)}</div>`;
+    } else {
+      contentHtml += `<div class="msg-text">${escapeHtml(m.text || '')}</div>`;
+    }
+
+    div.innerHTML = `
+      ${avatarHtml(m)}
+      <div class="msg-body">
+        <div>
+          <span class="msg-author" style="color:${m.color}">${escapeHtml(m.username)}</span>
+          ${m.is_admin ? '<span class="creator-badge">creator</span>' : ''}
+          <span class="msg-time">${formatTime(m.created_at)}</span>
+        </div>
+        ${contentHtml}
+        <div class="msg-reactions">${reactionsHtml}</div>
+      </div>
+      <div class="msg-actions">
+        ${EMOJIS.slice(0,3).map(e => `<button onclick="toggleReaction('${m.id}','${e}')">${e}</button>`).join('')}
+        ${delBtnHtml}
+      </div>
+    `;
+    return div;
+  }
+
+    function toggleCircleVideo(wrap) {
+    const v = wrap.querySelector('video');
+    const ov = wrap.querySelector('.circle-overlay');
+    if (!v) return;
+
+    if (v.paused) {
+      // Ставим на паузу все остальные кружки и голосовые сообщения
+      stopAllAudio();
+      document.querySelectorAll('.circle-msg video').forEach(other => {
+        if (other !== v && !other.paused) {
+          other.pause();
+          const otherOv = other.parentElement.querySelector('.circle-overlay');
+          if (otherOv) otherOv.style.display = 'flex';
+        }
+      });
+
+      v.muted = false;
+      v.play().then(() => {
+        if (ov) ov.style.display = 'none';
+      }).catch(() => {
+        v.muted = true;
+        v.play().then(() => {
+          if (ov) ov.style.display = 'none';
+        }).catch(() => {});
+      });
+    } else {
+      v.pause();
+      if (ov) ov.style.display = 'flex';
+    }
+  }
+
+
+  function openLightbox(url, type='image') {
+    const box = document.getElementById('lightbox');
+    const content = document.getElementById('lightboxContent');
+    if (type === 'video') {
+      content.innerHTML = `<video src="${escapeHtml(url)}" controls autoplay playsinline style="max-width:95vw; max-height:90vh"></video>`;
+    } else {
+      content.innerHTML = `<img src="${escapeHtml(url)}" alt="">`;
+    }
+    box.classList.add('open');
+  }
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+    document.getElementById('lightboxContent').innerHTML = '';
+  }
+
+  // ---- Audio playback ----
+  function stopAllAudio(exceptId=null) {
+    for (const [id, audio] of audioPlayers.entries()) {
+      if (id === exceptId) continue;
+      try { audio.pause(); audio.currentTime = 0; } catch {}
+      const btn = document.getElementById(`audio-btn-${id}`);
+      if (btn) btn.innerHTML = ICONS.play;
+      updateAudioBars(id, 0);
+    }
+  }
+
+  function updateAudioBars(messageId, progress) {
+    const msgEl = document.querySelector(`.msg-audio[data-msg-id="${messageId}"]`);
+    if (!msgEl) return;
+    const bars = msgEl.querySelectorAll('.audio-bar');
+    const playedCount = Math.floor(progress * bars.length);
+    bars.forEach((b, i) => {
+      b.classList.toggle('played', i < playedCount);
+    });
+  }
+
+  function formatAudioDur(msgId, sec) {
+    const el = document.getElementById(`audio-dur-${msgId}`);
+    if (el) el.textContent = formatDuration(sec);
+  }
+
+  function toggleAudioPlayback(messageId, url) {
+    let audio = audioPlayers.get(messageId);
+    const btn = document.getElementById(`audio-btn-${messageId}`);
+
+    if (!audio) {
+      audio = new Audio();
+      audio.preload = 'auto';
+      audio.src = url;
+      audio.muted = false;
+      audio.volume = 1;
+      audioPlayers.set(messageId, audio);
+
+      audio.addEventListener('timeupdate', () => {
+        const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (messages.find(m => m.id === messageId)?.duration || 1);
+        updateAudioBars(messageId, dur ? audio.currentTime / dur : 0);
+        formatAudioDur(messageId, audio.currentTime);
+      });
+
+      audio.addEventListener('ended', () => {
+        if (btn) btn.innerHTML = ICONS.play;
+        updateAudioBars(messageId, 0);
+        const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (messages.find(m => m.id === messageId)?.duration || 0);
+        formatAudioDur(messageId, dur);
+      });
+
+      audio.addEventListener('error', () => {
+        console.error('Audio error', audio.error);
+      });
+    }
+
+    if (audio.paused) {
+      stopAllAudio(messageId);
+      audio.play().then(() => {
+        if (btn) btn.innerHTML = ICONS.pause;
+      }).catch((err) => {
+        console.error('Play error', err);
+        alert('Не удалось воспроизвести аудио: ' + (err.message || err));
+      });
+    } else {
+      audio.pause();
+      if (btn) btn.innerHTML = ICONS.play;
+    }
+  }
+
+  function seekAudio(e, messageId) {
+    const audio = audioPlayers.get(messageId);
+    if (!audio) return;
+    const wave = e.currentTarget;
+    const rect = wave.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (messages.find(m => m.id === messageId)?.duration || 1);
+    audio.currentTime = ratio * dur;
+    updateAudioBars(messageId, ratio);
+    formatAudioDur(messageId, audio.currentTime);
+  }
+
+  function renderMessages() {
+    stopAllAudio();
+    audioPlayers.clear();
+    const el = document.getElementById('messages');
+    el.innerHTML = '';
+    messages.forEach(m => el.appendChild(createMessageElement(m)));
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function onNewMessage(m) {
+    const t = threads.find(x => x.id === m.thread_id);
+    if (t) {
+      if (m.type === 'sticker') t.last_message = 'Стикер';
+      else if (m.type === 'circle') t.last_message = 'Кружок';
+      else if (m.type === 'audio') t.last_message = '🎤 Голосовое сообщение';
+      else if (m.type === 'image') t.last_message = m.text || 'Изображение';
+      else t.last_message = m.text;
+      t.last_time = m.created_at;
+      renderThreads();
+    }
+    if (m.thread_id === currentThreadId) {
+      messages.push(m);
+      const el = document.getElementById('messages');
+      el.appendChild(createMessageElement(m));
+      el.scrollTop = el.scrollHeight;
+      renderRightPanel();
+    }
+  }
+
+  function onReactionsUpdated({ messageId, reactions }) {
+    const idx = messages.findIndex(m => m.id === messageId);
+    if (idx < 0) return;
+    messages[idx].reactions = reactions;
+    const oldEl = document.querySelector(`.message[data-id="${messageId}"]`);
+    if (oldEl) oldEl.replaceWith(createMessageElement(messages[idx]));
+  }
+
+  function onMessageDeleted({ messageId, threadId }) {
+    const audio = audioPlayers.get(messageId);
+    if (audio) {
+      try { audio.pause(); } catch {}
+      audioPlayers.delete(messageId);
+    }
+    if (threadId === currentThreadId) {
+      messages = messages.filter(m => m.id !== messageId);
+      renderMessages();
+      renderRightPanel();
+    }
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Нормализуем dataUrl без пересоздания Blob
+  async function blobToDataUrlNormalized(blob, fallbackMime) {
+    const raw = await fileToDataUrl(blob);
+    return raw.replace(/^data:([^;,]+)(?:;[^,]*)?;base64,/, 'data:$1;base64,');
+  }
+
+  async function compressImageFile(file, maxSize=1600) {
+    const dataUrl = await fileToDataUrl(file);
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxSize || height > maxSize) {
+          const ratio = Math.min(maxSize / width, maxSize / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  async function uploadDataUrl(dataUrl) {
+    const res = await api('/api/upload', 'POST', { dataUrl });
+    return res.url;
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if (!currentThreadId) return;
+
+    if (pendingImage) {
+      const url = pendingImage.url || await uploadDataUrl(pendingImage.dataUrl);
+      socket.emit('send_message', {
+        threadId: currentThreadId,
+        text,
+        type: 'image',
+        mediaUrl: url
+      });
+      input.value = '';
+      input.style.height = 'auto';
+      clearAttachment();
+      return;
+    }
+
+    if (!text) return;
+    socket.emit('send_message', { threadId: currentThreadId, text, type: 'text' });
+    input.value = '';
+    input.style.height = 'auto';
+  }
+
+  document.getElementById('imageBtn').onclick = () => {
+    document.getElementById('imageInput').click();
+  };
+
+  document.getElementById('imageInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 1600);
+      pendingImage = { dataUrl, previewUrl: dataUrl };
+      document.getElementById('attachmentPreview').src = dataUrl;
+      document.getElementById('attachmentBar').classList.add('show');
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  function clearAttachment() {
+    pendingImage = null;
+    document.getElementById('attachmentBar').classList.remove('show');
+    document.getElementById('attachmentPreview').src = '';
+  }
+
+  // ---- Stickers ----
+  document.getElementById('stickerBtn').onclick = () => {
+    const panel = document.getElementById('stickerPanel');
+    panel.classList.toggle('open');
+    document.getElementById('stickerBtn').classList.toggle('active', panel.classList.contains('open'));
+  };
+
+  document.getElementById('stickerAddInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const url = await uploadDataUrl(dataUrl);
+      const res = await api('/api/stickers', 'POST', { url });
+      stickers = res.stickers;
+      renderStickers();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  function renderStickers() {
+    const grid = document.getElementById('stickerGrid');
+    grid.innerHTML = '';
+    if (!stickers.length) {
+      grid.innerHTML = '<div class="sticker-empty" style="grid-column:1/-1">Стикеров пока нет. Нажмите «+ Добавить».</div>';
+      return;
+    }
+    stickers.forEach(st => {
+      const div = document.createElement('div');
+      div.className = 'sticker-item';
+      div.innerHTML = `<img src="${escapeHtml(st.url)}" alt="sticker">`;
+
+      const canDel = me && (me.is_admin || st.created_by === me.id);
+      if (canDel) {
+        const delBtn = document.createElement('button');
+        delBtn.className = 'sticker-del';
+        delBtn.textContent = '✕';
+        delBtn.title = 'Удалить стикер';
+        delBtn.onclick = async (e) => {
+          e.stopPropagation();
+          try {
+            const res = await api('/api/stickers/' + st.id, 'DELETE');
+            stickers = res.stickers;
+            renderStickers();
+          } catch (err) { alert(err.message); }
+        };
+        div.appendChild(delBtn);
+      }
+
+      div.onclick = () => {
+        if (!currentThreadId) return;
+        socket.emit('send_message', {
+          threadId: currentThreadId,
+          text: '',
+          type: 'sticker',
+          mediaUrl: st.url
+        });
+        document.getElementById('stickerPanel').classList.remove('open');
+        document.getElementById('stickerBtn').classList.remove('active');
+      };
+      grid.appendChild(div);
+    });
+  }
+
+  // ================= VOICE MESSAGES =================
+  document.getElementById('voiceBtn').onclick = () => {
+    if (isRecordingVoice) {
+      stopVoiceAndSend();
+    } else {
+      startVoiceRecording();
+    }
+  };
+
+  function pickAudioMime() {
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/aac',
+    'audio/ogg;codecs=opus'
+  ];
+  for (const c of candidates) {
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
+  }
+  return '';
+  }
+
+
+  function startVoiceMeter(stream) {
+    stopVoiceMeter();
+    try {
+      voiceAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = voiceAudioCtx.createMediaStreamSource(stream);
+      voiceAnalyser = voiceAudioCtx.createAnalyser();
+      voiceAnalyser.fftSize = 64;
+      source.connect(voiceAnalyser);
+      const data = new Uint8Array(voiceAnalyser.frequencyBinCount);
+      const bars = document.querySelectorAll('#voiceRecWave span');
+      const tick = () => {
+        if (!voiceAnalyser) return;
+        voiceAnalyser.getByteFrequencyData(data);
+        bars.forEach((b, idx) => {
+          const v = data[idx % data.length] / 255;
+          b.style.height = Math.max(4, Math.round(v * 22)) + 'px';
+        });
+        voiceMeterRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (e) {
+      console.warn('Voice meter error', e);
+    }
+  }
+
+  function stopVoiceMeter() {
+    if (voiceMeterRaf) cancelAnimationFrame(voiceMeterRaf);
+    voiceMeterRaf = null;
+    if (voiceAudioCtx) {
+      try { voiceAudioCtx.close(); } catch {}
+      voiceAudioCtx = null;
+    }
+    voiceAnalyser = null;
+    const bars = document.querySelectorAll('#voiceRecWave span');
+    bars.forEach(b => b.style.height = '6px');
+  }
+
+  async function startVoiceRecording() {
+    if (!currentThreadId) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Микрофон недоступен');
+      return;
+    }
+
+    await refreshMicList(true);
+
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: getAudioConstraints() });
+    } catch (e1) {
+      try {
+        voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e2) {
+        alert('Нет доступа к микрофону: ' + e2.message);
+        return;
+      }
+    }
+
+    const mime = pickAudioMime();
+    let rec;
+    try {
+      rec = mime ? new MediaRecorder(voiceStream, { mimeType: mime }) : new MediaRecorder(voiceStream);
+    } catch (e) {
+      stopVoiceTracks();
+      alert('Не удалось начать запись: ' + e.message);
+      return;
+    }
+
+    voiceRecorder = rec;
+    voiceChunks = [];
+
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data);
+    };
+
+    rec.onstop = async () => {
+      const rawMime = rec.mimeType || 'audio/webm;codecs=opus';
+      const baseMime = rawMime.split(';')[0].trim().toLowerCase() || 'audio/webm';
+      const blob = new Blob(voiceChunks, { type: baseMime });
+      const duration = Math.max(1, Math.round((Date.now() - voiceStartTime) / 1000));
+
+      stopVoiceTracks();
+      stopVoiceMeter();
+      resetVoiceUI();
+
+      try {
+        if (!blob.size) throw new Error('Пустая запись');
+        const dataUrl = await blobToDataUrlNormalized(blob, 'audio/webm');
+        const url = await uploadDataUrl(dataUrl);
+        if (currentThreadId) {
+          socket.emit('send_message', {
+            threadId: currentThreadId,
+            text: '',
+            type: 'audio',
+            mediaUrl: url,
+            duration
+          });
+        }
+      } catch (err) {
+        alert('Ошибка отправки голосового: ' + err.message);
+      }
+    };
+
+    voiceStartTime = Date.now();
+    isRecordingVoice = true;
+    document.getElementById('composer').classList.add('recording');
+    document.getElementById('voiceBtn').classList.add('active');
+    document.getElementById('voiceRecTimer').textContent = '0:00';
+
+    startVoiceMeter(voiceStream);
+    rec.start(200);
+
+    voiceTimerInterval = setInterval(() => {
+      const sec = Math.floor((Date.now() - voiceStartTime) / 1000);
+      document.getElementById('voiceRecTimer').textContent = formatDuration(sec);
+      if (sec >= 120) {
+        stopVoiceAndSend();
+      }
+    }, 250);
+  }
+
+  function stopVoiceTracks() {
+    if (voiceTimerInterval) clearInterval(voiceTimerInterval);
+    voiceTimerInterval = null;
+    if (voiceStream) {
+      voiceStream.getTracks().forEach(t => t.stop());
+      voiceStream = null;
+    }
+  }
+
+  function resetVoiceUI() {
+    isRecordingVoice = false;
+    document.getElementById('composer').classList.remove('recording');
+    document.getElementById('voiceBtn').classList.remove('active');
+    document.getElementById('voiceRecTimer').textContent = '0:00';
+  }
+
+  function stopVoiceAndSend() {
+    const rec = voiceRecorder;
+    voiceRecorder = null;
+    if (!rec || rec.state === 'inactive') return;
+    try { rec.stop(); } catch {}
+  }
+
+  function cancelVoiceRecording() {
+    if (!isRecordingVoice) return;
+    const rec = voiceRecorder;
+    voiceRecorder = null;
+    if (rec && rec.state !== 'inactive') {
+      rec.onstop = null;
+      try { rec.stop(); } catch {}
+    }
+    voiceChunks = [];
+    stopVoiceTracks();
+    stopVoiceMeter();
+    resetVoiceUI();
+  }
+
+  // ================= CIRCLE RECORDER =================
+  document.getElementById('circleBtn').onclick = openCircleModal;
+
+  function resetCircleUI() {
+    const wrap = document.getElementById('circlePreviewWrap');
+    wrap.classList.remove('recording');
+    document.getElementById('circleTimer').classList.remove('show');
+    document.getElementById('circleTimer').textContent = '0:00';
+    document.getElementById('circleIdleControls').style.display = 'flex';
+    document.getElementById('circleRecControls').style.display = 'none';
+    document.getElementById('circlePreviewActions').classList.remove('show');
+    document.getElementById('circleCameraOff').style.display = 'none';
+    document.getElementById('circlePreview').style.display = 'block';
+    document.getElementById('circleHint').textContent = 'Нажмите кнопку записи или выберите файл';
+  }
+
+  function cleanupCirclePreviewUrl() {
+    if (circlePreviewObjectUrl) {
+      try { URL.revokeObjectURL(circlePreviewObjectUrl); } catch {}
+      circlePreviewObjectUrl = null;
+    }
+  }
+
+  async function openCircleModal() {
+    if (!currentThreadId) return;
+    await refreshMicList(true);
+    resetCircleUI();
+    cleanupCirclePreviewUrl();
+    recordedCircleBlob = null;
+    recordedCircleDuration = 0;
+    document.getElementById('circleModal').classList.add('open');
+    await startCircleCamera(circleFacing);
+  }
+
+  async function startCircleCamera(facing) {
+    stopCircleStream();
+    const video = document.getElementById('circlePreview');
+    video.srcObject = null;
+    video.removeAttribute('src');
+    video.style.display = 'block';
+    video.style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
+    document.getElementById('circleCameraOff').style.display = 'none';
+
+    const videoConstraints = { facingMode: facing, width: { ideal: 480 }, height: { ideal: 480 } };
+    const audioConstraints = getAudioConstraints();
+
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: audioConstraints });
+    } catch (e1) {
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: true });
+      } catch (e2) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        } catch (e3) {
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          } catch (e4) {
+            video.style.display = 'none';
+            document.getElementById('circleCameraOff').style.display = 'block';
+            return;
+          }
+        }
+      }
+    }
+
+    video.srcObject = mediaStream;
+    video.muted = true;
+    video.playsInline = true;
+    video.play().catch(() => {});
+  }
+
+  function stopCircleStream() {
+    if (circleTimerInterval) clearInterval(circleTimerInterval);
+    circleTimerInterval = null;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.onstop = null;
+      try { mediaRecorder.stop(); } catch {}
+    }
+    mediaRecorder = null;
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+  }
+
+  function switchCircleCamera() {
+    if (recordedCircleBlob) return;
+    circleFacing = circleFacing === 'user' ? 'environment' : 'user';
+    startCircleCamera(circleFacing);
+  }
+
+  function pickVideoRecorderMime() {
+    const candidates = [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+      'video/mp4'
+    ];
+    for (const c of candidates) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
+    }
+    return '';
+  }
+
+  function startCircleRecording() {
+    if (!mediaStream) {
+      document.getElementById('circleHint').textContent = 'Камера недоступна — выберите файл с устройства';
+      return;
+    }
+    recordedChunks = [];
+    const mime = pickVideoRecorderMime();
+    let rec;
+    try {
+      rec = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+    } catch (e) {
+      document.getElementById('circleHint').textContent = 'Ошибка записи: ' + e.message;
+      return;
+    }
+    mediaRecorder = rec;
+
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+    };
+
+    rec.onstop = () => {
+      const rawMime = rec.mimeType || 'video/webm;codecs=vp8,opus';
+      const baseMime = rawMime.split(';')[0].trim().toLowerCase() || 'video/webm';
+      recordedCircleBlob = new Blob(recordedChunks, { type: baseMime });
+      recordedCircleDuration = Math.max(1, Math.round((Date.now() - circleStartTime) / 1000));
+
+      cleanupCirclePreviewUrl();
+      circlePreviewObjectUrl = URL.createObjectURL(recordedCircleBlob);
+
+          if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+
+      const preview = document.getElementById('circlePreview');
+      preview.srcObject = null;
+      preview.style.transform = 'none';
+      preview.src = circlePreviewObjectUrl;
+      preview.muted = true;
+      preview.loop = false;
+      preview.controls = false;
+      preview.play().catch(() => {});
+
+
+      const wrap = document.getElementById('circlePreviewWrap');
+      wrap.classList.remove('recording');
+      document.getElementById('circleTimer').classList.remove('show');
+      document.getElementById('circleIdleControls').style.display = 'none';
+      document.getElementById('circleRecControls').style.display = 'none';
+      document.getElementById('circlePreviewActions').classList.add('show');
+      document.getElementById('circleHint').textContent = 'Кружок записан — можно переснять или отправить';
+    };
+
+    circleStartTime = Date.now();
+    const wrap = document.getElementById('circlePreviewWrap');
+    wrap.classList.add('recording');
+    document.getElementById('circleTimer').classList.add('show');
+    document.getElementById('circleTimer').textContent = '0:00';
+    document.getElementById('circleIdleControls').style.display = 'none';
+    document.getElementById('circleRecControls').style.display = 'flex';
+    document.getElementById('circlePreviewActions').classList.remove('show');
+    document.getElementById('circleHint').textContent = 'Идёт запись кружка...';
+
+    rec.start(200);
+    circleTimerInterval = setInterval(() => {
+      const sec = Math.floor((Date.now() - circleStartTime) / 1000);
+      document.getElementById('circleTimer').textContent = formatDuration(sec);
+      if (sec >= 60) {
+        stopCircleRecording();
+      }
+    }, 250);
+  }
+
+  function stopCircleRecording() {
+    if (circleTimerInterval) clearInterval(circleTimerInterval);
+    circleTimerInterval = null;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      try { mediaRecorder.stop(); } catch {}
+    }
+  }
+
+  function cancelCircleRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.onstop = null;
+      try { mediaRecorder.stop(); } catch {}
+    }
+    recordedChunks = [];
+    recordedCircleBlob = null;
+    resetCircleUI();
+    if (!mediaStream) startCircleCamera(circleFacing);
+  }
+
+  function retakeCircle() {
+    recordedCircleBlob = null;
+    recordedCircleDuration = 0;
+    cleanupCirclePreviewUrl();
+    resetCircleUI();
+    startCircleCamera(circleFacing);
+  }
+
+  function closeCircleModal() {
+    stopCircleStream();
+    cleanupCirclePreviewUrl();
+    document.getElementById('circleModal').classList.remove('open');
+  }
+
+  async function sendRecordedCircle() {
+    if (!recordedCircleBlob || !currentThreadId) return;
+    try {
+      const dataUrl = await blobToDataUrlNormalized(recordedCircleBlob, 'video/webm');
+      const url = await uploadDataUrl(dataUrl);
+      socket.emit('send_message', {
+        threadId: currentThreadId,
+        text: '',
+        type: 'circle',
+        mediaUrl: url,
+        duration: recordedCircleDuration
+      });
+      closeCircleModal();
+    } catch (e) {
+      alert('Ошибка отправки кружка: ' + e.message);
+    }
+  }
+
+  document.getElementById('circleFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file || !currentThreadId) return;
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const url = await uploadDataUrl(dataUrl);
+      socket.emit('send_message', {
+        threadId: currentThreadId,
+        text: '',
+        type: 'circle',
+        mediaUrl: url,
+        duration: 0
+      });
+      closeCircleModal();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  function toggleReaction(messageId, emoji) {
+    socket.emit('add_reaction', { messageId, emoji });
+  }
+
+  function deleteMessage(messageId) {
+    if (!confirm('Удалить это сообщение?')) return;
+    socket.emit('delete_message', { messageId });
+  }
+
+  function deleteCurrentThread() {
+    const t = threads.find(x => x.id === currentThreadId);
+    if (!t) return;
+    if (!confirm(`Удалить ветку «# ${t.name}» и все её сообщения?`)) return;
+    socket.emit('delete_thread', { threadId: currentThreadId });
+  }
+
+  function deleteUser(userId, username) {
+    if (!confirm(`Удалить пользователя «${username}» и все его сообщения?`)) return;
+    socket.emit('delete_user', { userId });
+  }
+
+  function createThread() {
+    const name = prompt('Название новой ветки:');
+    if (!name || !name.trim()) return;
+    socket.emit('create_thread', { name: name.trim() });
+  }
+
+  function togglePinCurrent() {
+    if (!currentThreadId) return;
+    socket.emit('pin_thread', { threadId: currentThreadId });
+  }
+
+  function showList() {
+    cancelVoiceRecording();
+    document.getElementById('appScreen').classList.remove('view-chat');
+    document.getElementById('appScreen').classList.add('view-list');
+  }
+
+  let pendingAvatarDataUrl = null;
+
+  function updateAvatarPreview() {
+    const box = document.getElementById('avatarPreviewBig');
+    const name = document.getElementById('setUsername').value.trim() || me.username || 'A';
+    const color = document.getElementById('setColor').value || me.color;
+    if (pendingAvatarDataUrl !== null) {
+      if (pendingAvatarDataUrl === '') {
+        box.style.background = color;
+        box.innerHTML = escapeHtml(name[0].toUpperCase());
+      } else {
+        box.style.background = 'transparent';
+        box.innerHTML = `<img src="${pendingAvatarDataUrl}" alt="">`;
+      }
+    } else if (me.avatar) {
+      box.style.background = 'transparent';
+      box.innerHTML = `<img src="${escapeHtml(me.avatar)}" alt="">`;
+    } else {
+      box.style.background = color;
+      box.innerHTML = escapeHtml(name[0].toUpperCase());
+    }
+  }
+
+  function openSettings() {
+    pendingAvatarDataUrl = null;
+    document.getElementById('setUsername').value = me.username;
+    document.getElementById('setColor').value = me.color;
+    document.getElementById('setPin').value = '';
+    document.getElementById('profileError').style.display = 'none';
+    updateAvatarPreview();
+    updateSettingsButtons();
+    refreshMicList(false);
+    document.getElementById('settingsModal').classList.add('open');
+  }
+  function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+
+  document.getElementById('avatarInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 320);
+      pendingAvatarDataUrl = dataUrl;
+      updateAvatarPreview();
+    } catch (err) { alert(err.message); }
+  });
+
+  function removeAvatar() {
+    pendingAvatarDataUrl = '';
+    updateAvatarPreview();
+  }
+
+  document.getElementById('setUsername').addEventListener('input', updateAvatarPreview);
+  document.getElementById('setColor').addEventListener('input', updateAvatarPreview);
+
+  async function saveProfile() {
+    const username = document.getElementById('setUsername').value.trim();
+    const color = document.getElementById('setColor').value;
+    const pin = document.getElementById('setPin').value.trim();
+    const errEl = document.getElementById('profileError');
+    errEl.style.display = 'none';
+
+    try {
+      let avatarToSend = me.avatar || '';
+      if (pendingAvatarDataUrl === '') {
+        avatarToSend = '';
+      } else if (pendingAvatarDataUrl) {
+        avatarToSend = await uploadDataUrl(pendingAvatarDataUrl);
+      }
+
+      const res = await api('/api/profile', 'POST', { username, color, pin, avatar: avatarToSend });
+      me = res.user;
+      renderMe();
+      renderRightPanel();
+      closeSettings();
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.style.display = 'block';
+    }
+  }
+
+  function logout() {
+    cancelVoiceRecording();
+    localStorage.removeItem('token');
+    location.reload();
+  }
+
+  function updateSettingsButtons() {
+    const isLight = document.body.classList.contains('light');
+    document.querySelectorAll('#themeToggle button').forEach(b => {
+      b.classList.toggle('active', (b.dataset.theme === 'light') === isLight);
+    });
+
+    const fontSize = localStorage.getItem('fontSize') || '15';
+    document.querySelectorAll('#fontToggle button').forEach(b => {
+      b.classList.toggle('active', b.dataset.size === fontSize);
+    });
+
+    const notif = localStorage.getItem('notif') || 'on';
+    document.querySelectorAll('#notifToggle button').forEach(b => {
+      b.classList.toggle('active', b.dataset.notif === notif);
+    });
+  }
+
+  function applyFontSize(size) {
+    document.documentElement.style.setProperty('--font-size', size + 'px');
+    localStorage.setItem('fontSize', size);
+  }
+
+  document.querySelectorAll('#themeToggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.body.classList.toggle('light', btn.dataset.theme === 'light');
+      localStorage.setItem('theme', btn.dataset.theme);
+      updateSettingsButtons();
+    });
+  });
+
+  document.querySelectorAll('#fontToggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyFontSize(btn.dataset.size);
+      updateSettingsButtons();
+    });
+  });
+
+  document.querySelectorAll('#notifToggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      localStorage.setItem('notif', btn.dataset.notif);
+      if (btn.dataset.notif === 'on' && 'Notification' in window) {
+        Notification.requestPermission().catch(() => {});
+      }
+      updateSettingsButtons();
+    });
+  });
+
+  document.getElementById('settingsModal').addEventListener('click', e => {
+    if (e.target.id === 'settingsModal') closeSettings();
+  });
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function formatTime(ts) {
+    const d = new Date(ts);
+    return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+  }
+
+  document.getElementById('msgInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  document.getElementById('msgInput').addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 150) + 'px';
+  });
+
+  if (localStorage.getItem('theme') === 'light') document.body.classList.add('light');
+  applyFontSize(localStorage.getItem('fontSize') || '15');
+
+  tryAutoLogin();
+</script>
+</body>
+</html>
