@@ -224,12 +224,6 @@ app.get('/api/me', (req, res) => {
   res.json(user);
 });
 
-  for (const s of io.sockets.sockets.values()) {
-    if (s.data.user && s.data.user.id === user.id) {
-      s.data.user = updated;
-    }
-  }
-
 app.post('/api/profile', (req, res) => {
   const user = authUser(req);
   if (!user) return res.status(401).json({ error: 'unauthorized' });
@@ -257,10 +251,18 @@ app.post('/api/profile', (req, res) => {
 
   const updated = db.prepare("SELECT id, username, color, avatar, is_admin FROM users WHERE id = ?").get(user.id);
   res.json({ user: updated });
+
+  for (const s of io.sockets.sockets.values()) {
+    if (s.data.user && s.data.user.id === user.id) {
+      s.data.user = updated;
+    }
+  }
+
   io.emit('profile_updated', { user: updated });
   io.emit('users_updated', getUsers());
   io.emit('threads_updated');
 });
+
 
 app.post('/api/upload', (req, res) => {
   const user = authUser(req);
