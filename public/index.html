@@ -1086,7 +1086,14 @@
   }
 
 
+  let isAppEntered = false;
+
   async function enterApp() {
+    if (isAppEntered) {
+      if (socket) socket.disconnect();
+    }
+    isAppEntered = true;
+
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('appScreen').style.display = 'flex';
 
