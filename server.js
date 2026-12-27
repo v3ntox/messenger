@@ -421,8 +421,17 @@ io.on('connection', (socket) => {
       text: cleanText, type: msgType, media_url: cleanMedia,
       duration: Number(duration) || 0,
       created_at: Date.now(),
-      username: user.username, color: user.color, avatar: user.avatar || '',
-      is_admin: user.is_admin ? 1 : 0,
+         const freshUser = db.prepare("SELECT username, color, avatar, is_admin FROM users WHERE id = ?").get(user.id) || user;
+   const msg = {
+     id: randomUUID(), thread_id: threadId, user_id: user.id,
+     text: cleanText, type: msgType, media_url: cleanMedia,
+     duration: Number(duration) || 0,
+     created_at: Date.now(),
+     username: freshUser.username, color: freshUser.color, avatar: freshUser.avatar || '',
+     is_admin: freshUser.is_admin ? 1 : 0,
+     reactions: []
+   };
+
       reactions: []
     };
     db.prepare("INSERT INTO messages (id, thread_id, user_id, text, type, media_url, duration, is_deleted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)")
