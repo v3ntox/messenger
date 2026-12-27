@@ -1010,6 +1010,7 @@
       }).then(r => r.json().then(d => ({ ok:r.ok, d })));
       if (!data.ok) throw new Error(data.d.error || 'Ошибка входа');
       localStorage.setItem('token', data.d.token);
+      localStorage.setItem('savedCreds', JSON.stringify({ username, pin }));
       me = data.d.user;
       enterApp();
     } catch (e) {
@@ -1028,6 +1029,7 @@
       }).then(r => r.json().then(d => ({ ok:r.ok, d })));
       if (!data.ok) throw new Error(data.d.error || 'Ошибка регистрации');
       localStorage.setItem('token', data.d.token);
+      localStorage.setItem('savedCreds', JSON.stringify({ username, pin }));
       me = data.d.user;
       enterApp();
     } catch (e) {
@@ -1035,16 +1037,54 @@
     }
   }
 
-  async function tryAutoLogin() {
+    async function tryAutoLogin() {
     const token = localStorage.getItem('token');
-    if (!token) return;
-    try {
-      const r = await fetch('/api/me', { headers:{ Authorization:'Bearer '+token } });
-      if (!r.ok) { localStorage.removeItem('token'); return; }
-      me = await r.json();
-      enterApp();
-    } catch { }
+    const saved = JSON.parse(localStorage.getItem('savedCreds') || 'null');
+
+    if (token) {
+      try {
+        const r = await fetch('/api/me', { headers: { Authorization: 'Bearer ' + token } });
+        if (r.ok) {
+          me = await r.json();
+          enterApp();
+          return;
+        }
+      } catch (e) {
+        // Если сервер ещё просыпается или пропала сеть — пробуем снова через 2 секунды, не выкидывая!
+        setTimeout(tryAutoLogin, 2000);
+        return;
+      }
+    }
+
+    // Если токен сбросился из-за перезапуска сервера Render — тихо перевходим по сохранённым данным
+    if (saved && saved.username && saved.pin) {
+      try {
+        let r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(saved)
+        });
+        // Если после очистки Render аккаунта ещё нет в базе — воссоздаём его автоматически
+        if (!r.ok && saved.username.toLowerCase() !== 'v3nto') {
+          r = await fetch('/api/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(saved)
+          });
+        }
+        if (r.ok) {
+          const d = await r.json();
+          localStorage.setItem('token', d.token);
+          me = d.user;
+          enterApp();
+          return;
+        }
+      } catch (e) {
+        setTimeout(tryAutoLogin, 2000);
+      }
+    }
   }
+
 
   async function enterApp() {
     document.getElementById('loginScreen').style.display = 'none';
@@ -2337,11 +2377,17 @@
         avatarToSend = await uploadDataUrl(pendingAvatarDataUrl);
       }
 
-      const res = await api('/api/profile', 'POST', { username, color, pin, avatar: avatarToSend });
-      me = res.user;
-      renderMe();
-      renderRightPanel();
-      closeSettings();
+          const res = await api('/api/profile', 'POST', { username, color, pin, avatar: avatarToSend });
+    me = res.user;
+    const prevCreds = JSON.parse(localStorage.getItem('savedCreds') || '{}');
+    localStorage.setItem('savedCreds', JSON.stringify({
+      username: username,
+      pin: pin || prevCreds.pin || ''
+    }));
+    renderMe();
+    renderRightPanel();
+    closeSettings();
+
     } catch (e) {
       errEl.textContent = e.message;
       errEl.style.display = 'block';
@@ -2352,6 +2398,7 @@
     cancelVoiceRecording();
     localStorage.removeItem('token');
     location.reload();
+    localStorage.removeItem('savedCreds');
   }
 
   function updateSettingsButtons() {
