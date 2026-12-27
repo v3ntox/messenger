@@ -10,4 +10,4 @@ build:
 run:
   scriptName: server.js
   persistenceMount: /data
-  containerPort: 3000
+  containerPort: 3001
