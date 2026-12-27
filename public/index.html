@@ -505,7 +505,7 @@
 
   .back-btn { display:none; }
 
-    @media (max-width: 768px) {
+  @media (max-width: 768px) {
     #appScreen { flex-direction:column; }
     .sidebar, .main { width:100%; height:100%; }
     .right-panel { display:none; }
@@ -517,23 +517,37 @@
     .composer-normal { gap:3px; align-items:center; width:100%; }
     .composer-normal .icon-btn { padding:5px; flex-shrink:0; }
     .composer-normal .icon-btn svg { width:18px; height:18px; }
-    .composer textarea {
-      min-width:0; flex:1; padding:8px 10px;
-      font-size:14px; line-height:20px;
-      height:36px; min-height:36px; max-height:110px;
-      border-radius:10px; overflow-y:hidden;
+    #msgInput, .composer textarea {
+      min-width:0 !important; flex:1 !important;
+      padding:7px 10px !important;
+      font-size:14px !important; line-height:20px !important;
+      height:36px !important; min-height:36px !important; max-height:110px !important;
+      border-radius:10px !important; overflow-y:hidden !important;
+      white-space:nowrap !important;
     }
     .send-btn {
-      padding:0; border-radius:10px; flex-shrink:0;
-      width:36px; height:36px;
+      padding:0 !important; border-radius:10px !important; flex-shrink:0 !important;
+      width:36px !important; height:36px !important;
     }
-    .msg-actions { opacity:1; }
+    /* На телефоне скрываем кнопки реакций и показываем только по зажатию (класс .show-actions) */
+    .msg-actions {
+      opacity:0 !important;
+      pointer-events:none !important;
+      transform:scale(0.9);
+      transition:opacity 0.15s ease, transform 0.15s ease;
+    }
+    .msg.show-actions .msg-actions {
+      opacity:1 !important;
+      pointer-events:auto !important;
+      transform:scale(1);
+    }
     .msg-image { max-width:240px; }
     .circle-msg { width:150px; height:150px; }
     .sticker-panel { left:10px; right:10px; bottom:66px; }
     .msg-audio { max-width:100%; }
     .rec-mic-select { display:none; }
   }
+
 
 
   ::-webkit-scrollbar { width:8px; }
@@ -2486,6 +2500,59 @@
     if (window.innerWidth <= 768) {
     document.getElementById('msgInput').placeholder = 'Сообщение...';
   }
+  // Короткий текст в поле ввода на телефоне, чтобы не переносился на 2 строки
+  function updateMobileInputPlaceholder() {
+    const inp = document.getElementById('msgInput');
+    if (inp) {
+      inp.placeholder = window.innerWidth <= 768 ? 'Сообщение...' : 'Написать сообщение...';
+    }
+  }
+  updateMobileInputPlaceholder();
+  window.addEventListener('resize', updateMobileInputPlaceholder);
+
+  // Реакции на телефоне по зажатию сообщения (как в Telegram)
+  let longPressTimer = null;
+  const messagesBox = document.getElementById('messages');
+
+  if (messagesBox) {
+    messagesBox.addEventListener('touchstart', (e) => {
+      const msgEl = e.target.closest('.msg');
+      if (!msgEl) return;
+      // Не срабатываем при нажатии на кнопки, видео или аудио
+      if (e.target.closest('button, video, audio, .msg-actions, .emoji-picker')) return;
+
+      longPressTimer = setTimeout(() => {
+        document.querySelectorAll('.msg.show-actions').forEach(el => el.classList.remove('show-actions'));
+        msgEl.classList.add('show-actions');
+        if (navigator.vibrate) navigator.vibrate(25); // лёгкая вибрация как в ТГ
+      }, 400);
+    }, { passive: true });
+
+    messagesBox.addEventListener('touchmove', () => {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    }, { passive: true });
+
+    messagesBox.addEventListener('touchend', () => {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    });
+  }
+
+  // Закрываем меню реакций при тапе в любое другое место или после выбора смайла
+  document.addEventListener('touchstart', (e) => {
+    if (!e.target.closest('.msg-actions, .emoji-picker')) {
+      setTimeout(() => {
+        if (!e.target.closest('.msg')) {
+          document.querySelectorAll('.msg.show-actions').forEach(el => el.classList.remove('show-actions'));
+        }
+      }, 150);
+    }
+  }, { passive: true });
 
 </script>
 </body>
