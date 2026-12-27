@@ -203,8 +203,11 @@ app.post('/api/login', (req, res) => {
   if (!user || !bcrypt.compareSync(String(pin), user.pin_hash)) {
     return res.status(400).json({ error: 'Неверное имя или пароль' });
   }
-  const token = randomUUID();
-  db.prepare("UPDATE users SET token = ? WHERE id = ?").run(token, user.id);
+  // Оставляем старый токен, если он уже есть, чтобы не выкидывало с других устройств
+  const token = user.token || randomUUID();
+  if (!user.token) {
+    db.prepare("UPDATE users SET token = ? WHERE id = ?").run(token, user.id);
+  }
   res.json({
     token,
     user: {
@@ -214,11 +217,18 @@ app.post('/api/login', (req, res) => {
   });
 });
 
+
 app.get('/api/me', (req, res) => {
   const user = authUser(req);
   if (!user) return res.status(401).json({ error: 'unauthorized' });
   res.json(user);
 });
+
+  for (const s of io.sockets.sockets.values()) {
+    if (s.data.user && s.data.user.id === user.id) {
+      s.data.user = updated;
+    }
+  }
 
 app.post('/api/profile', (req, res) => {
   const user = authUser(req);
