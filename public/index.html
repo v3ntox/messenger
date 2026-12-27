@@ -1266,6 +1266,11 @@
     currentThreadId = id;
     renderThreads();
     renderHeader();
+    const curThread = threads.find(x => x.id === currentThreadId);
+    const isSys = curThread && curThread.is_system;
+    document.getElementById('composer').style.display = isSys ? 'none' : 'flex';
+    if (isSys) clearAttachment();
+
 
     if (window.innerWidth <= 768) {
       document.getElementById('appScreen').classList.remove('view-list');
@@ -1319,7 +1324,7 @@
       if (isVideo) {
         contentHtml += `
           <div class="circle-msg" onclick="toggleCircleVideo(this)">
-            <video src="${escapeHtml(m.media_url)}" playsinline loop preload="metadata"></video>
+            <video src="${escapeHtml(m.media_url)}" playsinline webkit-playsinline preload="metadata" onended="onCircleEnded(this)"></video>
             <div class="circle-overlay">▶</div>
             ${dur ? `<span class="circle-badge">${dur} сек</span>` : ''}
           </div>
@@ -1370,36 +1375,53 @@
     return div;
   }
 
-    function toggleCircleVideo(wrap) {
-    const v = wrap.querySelector('video');
-    const ov = wrap.querySelector('.circle-overlay');
-    if (!v) return;
+    function stopAllCircles(exceptVideo = null) {
+  document.querySelectorAll('.circle-msg video').forEach(other => {
+    if (other !== exceptVideo && !other.paused) {
+      other.pause();
+      const otherOv = other.parentElement.querySelector('.circle-overlay');
+      if (otherOv) otherOv.style.display = 'flex';
+    }
+  });
+}
 
-    if (v.paused) {
-      // Ставим на паузу все остальные кружки и голосовые сообщения
-      stopAllAudio();
-      document.querySelectorAll('.circle-msg video').forEach(other => {
-        if (other !== v && !other.paused) {
-          other.pause();
-          const otherOv = other.parentElement.querySelector('.circle-overlay');
-          if (otherOv) otherOv.style.display = 'flex';
-        }
-      });
+  function toggleCircleVideo(wrap) {
+  stopAllCircles();
+  const v = wrap.querySelector('video');
+  const ov = wrap.querySelector('.circle-overlay');
+  if (!v) return;
 
-      v.muted = false;
+  if (v.paused) {
+    stopAllCircles(v);
+    v.muted = false;
+    v.play().then(() => {
+      if (ov) ov.style.display = 'none';
+    }).catch(() => {
+      v.muted = true;
       v.play().then(() => {
         if (ov) ov.style.display = 'none';
-      }).catch(() => {
-        v.muted = true;
-        v.play().then(() => {
-          if (ov) ov.style.display = 'none';
-        }).catch(() => {});
-      });
-    } else {
-      v.pause();
-      if (ov) ov.style.display = 'flex';
-    }
+      }).catch(() => {});
+    });
+  } else {
+    v.pause();
+    if (ov) ov.style.display = 'flex';
   }
+  }
+
+function onCircleEnded(videoEl) {
+  const ov = videoEl.parentElement.querySelector('.circle-overlay');
+  if (ov) ov.style.display = 'flex';
+  videoEl.currentTime = 0;
+
+  const allCircles = Array.from(document.querySelectorAll('.circle-msg video'));
+  const idx = allCircles.indexOf(videoEl);
+  if (idx !== -1 && idx + 1 < allCircles.length) {
+    const nextWrap = allCircles[idx + 1].parentElement;
+    nextWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => toggleCircleVideo(nextWrap), 250);
+  }
+}
+
 
 
   function openLightbox(url, type='image') {
@@ -1993,17 +2015,49 @@
     return '';
   }
 
+    let circleCanvasInterval = null;
+
   function startCircleRecording() {
     if (!mediaStream) {
       document.getElementById('circleHint').textContent = 'Камера недоступна — выберите файл с устройства';
       return;
     }
     recordedChunks = [];
+    const preview = document.getElementById('circlePreview');
+
+    // Пропускаем видео через canvas, чтобы убрать зеркалирование фронтальной камеры
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 480;
+    const ctx = canvas.getContext('2d');
+
+    if (circleCanvasInterval) clearInterval(circleCanvasInterval);
+    circleCanvasInterval = setInterval(() => {
+      if (preview.readyState >= 2) {
+        ctx.save();
+        if (circleFacing === 'user') {
+          ctx.translate(canvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        const vw = preview.videoWidth || 480;
+        const vh = preview.videoHeight || 480;
+        const size = Math.min(vw, vh);
+        const sx = (vw - size) / 2;
+        const sy = (vh - size) / 2;
+        ctx.drawImage(preview, sx, sy, size, size, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+    }, 33);
+
+    const canvasStream = canvas.captureStream(30);
+    mediaStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+
     const mime = pickVideoRecorderMime();
     let rec;
     try {
-      rec = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      rec = mime ? new MediaRecorder(canvasStream, { mimeType: mime }) : new MediaRecorder(canvasStream);
     } catch (e) {
+      clearInterval(circleCanvasInterval);
       document.getElementById('circleHint').textContent = 'Ошибка записи: ' + e.message;
       return;
     }
@@ -2014,20 +2068,22 @@
     };
 
     rec.onstop = () => {
+      if (circleCanvasInterval) clearInterval(circleCanvasInterval);
+      circleCanvasInterval = null;
+
       const rawMime = rec.mimeType || 'video/webm;codecs=vp8,opus';
       const baseMime = rawMime.split(';')[0].trim().toLowerCase() || 'video/webm';
       recordedCircleBlob = new Blob(recordedChunks, { type: baseMime });
       recordedCircleDuration = Math.max(1, Math.round((Date.now() - circleStartTime) / 1000));
 
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+
       cleanupCirclePreviewUrl();
       circlePreviewObjectUrl = URL.createObjectURL(recordedCircleBlob);
 
-          if (mediaStream) {
-      mediaStream.getTracks().forEach(t => t.stop());
-      mediaStream = null;
-    }
-
-      const preview = document.getElementById('circlePreview');
       preview.srcObject = null;
       preview.style.transform = 'none';
       preview.src = circlePreviewObjectUrl;
@@ -2035,7 +2091,6 @@
       preview.loop = false;
       preview.controls = false;
       preview.play().catch(() => {});
-
 
       const wrap = document.getElementById('circlePreviewWrap');
       wrap.classList.remove('recording');
@@ -2065,6 +2120,7 @@
       }
     }, 250);
   }
+
 
   function stopCircleRecording() {
     if (circleTimerInterval) clearInterval(circleTimerInterval);
