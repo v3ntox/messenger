@@ -400,8 +400,9 @@ io.on('connection', (socket) => {
     if (msgType === 'text' && !cleanText) return;
     if ((msgType === 'image' || msgType === 'sticker' || msgType === 'circle' || msgType === 'audio') && !cleanMedia && !cleanText) return;
 
-    const thread = db.prepare("SELECT 1 FROM threads WHERE id = ?").get(threadId);
-    if (!thread) return;
+    const thread = db.prepare("SELECT is_system FROM threads WHERE id = ?").get(threadId);
+    if (!thread || thread.is_system) return;
+
 
     const msg = {
       id: randomUUID(), thread_id: threadId, user_id: user.id,
