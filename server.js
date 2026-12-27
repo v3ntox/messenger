@@ -383,7 +383,16 @@ if (c <= 0) onlineCounts.delete(user.id);
 else onlineCounts.set(user.id, c);
 broadcastPresence();
 });
-socket.on('send_message', ({ threadId, text, type, mediaUrl, duration }) => {
+    
+  let lastMsgTime = 0;
+
+  socket.on('send_message', ({ threadId, text, type, mediaUrl, duration }) => {
+    const now = Date.now();
+    if (now - lastMsgTime < 500) return;
+    lastMsgTime = now;
+
+    // дальше идёт твой существующий код проверки threadId и сохранения в базу...
+
 const cleanText = String(text || '').trim();
 const msgType = ['text', 'image', 'sticker', 'circle', 'audio'].includes(type) ? type : 'text';
 const cleanMedia = String(mediaUrl || '');
