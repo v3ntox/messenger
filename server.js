@@ -415,29 +415,19 @@ io.on('connection', (socket) => {
     const thread = db.prepare("SELECT is_system FROM threads WHERE id = ?").get(threadId);
     if (!thread || thread.is_system) return;
 
-
+    const freshUser = db.prepare("SELECT username, color, avatar, is_admin FROM users WHERE id = ?").get(user.id) || user;
     const msg = {
       id: randomUUID(), thread_id: threadId, user_id: user.id,
       text: cleanText, type: msgType, media_url: cleanMedia,
       duration: Number(duration) || 0,
       created_at: Date.now(),
-         const freshUser = db.prepare("SELECT username, color, avatar, is_admin FROM users WHERE id = ?").get(user.id) || user;
-   const msg = {
-     id: randomUUID(), thread_id: threadId, user_id: user.id,
-     text: cleanText, type: msgType, media_url: cleanMedia,
-     duration: Number(duration) || 0,
-     created_at: Date.now(),
-     username: freshUser.username, color: freshUser.color, avatar: freshUser.avatar || '',
-     is_admin: freshUser.is_admin ? 1 : 0,
-     reactions: []
-   };
-
+      username: freshUser.username, color: freshUser.color, avatar: freshUser.avatar || '',
+      is_admin: freshUser.is_admin ? 1 : 0,
       reactions: []
     };
     db.prepare("INSERT INTO messages (id, thread_id, user_id, text, type, media_url, duration, is_deleted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)")
       .run(msg.id, threadId, user.id, cleanText, msgType, cleanMedia, msg.duration, msg.created_at);
-    io.emit('new_message', msg);
-  });
+
 
   socket.on('add_reaction', ({ messageId, emoji }) => {
     if (!messageId || !emoji) return;
