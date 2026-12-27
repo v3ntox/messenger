@@ -323,12 +323,13 @@ const threadId = String(req.query.threadId || '').trim();
 if (!q) return res.json({ results: [] });
 let sql = `SELECT m.id, m.thread_id, m.text, m.type, m.created_at, u.username, u.color, u.avatar, t.name AS thread_name FROM messages m JOIN users u ON u.id = m.user_id JOIN threads t ON t.id = m.thread_id WHERE m.text LIKE ? AND COALESCE(m.is_deleted, 0) = 0`;
 
-const params = [`%${q}%`];
-if (threadId) {
-sql +=  AND m.thread_id = ?;
-params.push(threadId);
-}
-sql +=  ORDER BY m.created_at DESC LIMIT 100;
+  const params = ["%" + q + "%"];
+  if (threadId) {
+    sql += " AND m.thread_id = ?";
+    params.push(threadId);
+  }
+  sql += " ORDER BY m.created_at DESC LIMIT 100";
+
 const results = db.prepare(sql).all(...params);
 res.json({ results });
 });
@@ -486,4 +487,5 @@ io.emit('threads_updated');
 });
 });
 const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => console.log(🚀 Сервер: http://localhost:${PORT}));
+server.listen(PORT, () => console.log("🚀 Сервер: http://localhost:" + PORT));
+
