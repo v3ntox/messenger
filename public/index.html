@@ -505,7 +505,7 @@
 
   .back-btn { display:none; }
 
-  @media (max-width: 768px) {
+    @media (max-width: 768px) {
     #appScreen { flex-direction:column; }
     .sidebar, .main { width:100%; height:100%; }
     .right-panel { display:none; }
@@ -513,7 +513,20 @@
     #appScreen.view-list .main { display:none; }
     .back-btn { display:inline-flex; }
     .messages { padding:12px 10px; }
-    .composer { padding:8px 10px; gap:4px; }
+    .composer { padding:6px 8px; gap:4px; }
+    .composer-normal { gap:3px; align-items:center; width:100%; }
+    .composer-normal .icon-btn { padding:5px; flex-shrink:0; }
+    .composer-normal .icon-btn svg { width:18px; height:18px; }
+    .composer textarea {
+      min-width:0; flex:1; padding:8px 10px;
+      font-size:14px; line-height:20px;
+      height:36px; min-height:36px; max-height:110px;
+      border-radius:10px; overflow-y:hidden;
+    }
+    .send-btn {
+      padding:0; border-radius:10px; flex-shrink:0;
+      width:36px; height:36px;
+    }
     .msg-actions { opacity:1; }
     .msg-image { max-width:240px; }
     .circle-msg { width:150px; height:150px; }
@@ -521,6 +534,7 @@
     .msg-audio { max-width:100%; }
     .rec-mic-select { display:none; }
   }
+
 
   ::-webkit-scrollbar { width:8px; }
   ::-webkit-scrollbar-thumb { background:var(--bg-3); border-radius:4px; }
@@ -1408,19 +1422,34 @@
   }
   }
 
-function onCircleEnded(videoEl) {
-  const ov = videoEl.parentElement.querySelector('.circle-overlay');
-  if (ov) ov.style.display = 'flex';
-  videoEl.currentTime = 0;
+  function onCircleEnded(videoEl) {
+    const wrap = videoEl.parentElement;
+    const ov = wrap.querySelector('.circle-overlay');
+    if (ov) ov.style.display = 'flex';
+    videoEl.currentTime = 0;
 
-  const allCircles = Array.from(document.querySelectorAll('.circle-msg video'));
-  const idx = allCircles.indexOf(videoEl);
-  if (idx !== -1 && idx + 1 < allCircles.length) {
-    const nextWrap = allCircles[idx + 1].parentElement;
-    nextWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setTimeout(() => toggleCircleVideo(nextWrap), 250);
+    playNextMediaAfter(wrap);
   }
-}
+
+  function playNextMediaAfter(currentEl) {
+    // Собираем по порядку все кружки и голосовые сообщения в текущем чате
+    const allMedia = Array.from(document.querySelectorAll('.circle-msg, .msg-audio'));
+    const idx = allMedia.indexOf(currentEl);
+    if (idx === -1 || idx + 1 >= allMedia.length) return;
+
+    const nextEl = allMedia[idx + 1];
+    nextEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    setTimeout(() => {
+      if (nextEl.classList.contains('circle-msg')) {
+        toggleCircleVideo(nextEl);
+      } else if (nextEl.classList.contains('msg-audio')) {
+        const playBtn = nextEl.querySelector('.audio-play-btn');
+        if (playBtn) playBtn.click();
+      }
+    }, 250);
+  }
+
 
 
 
@@ -1477,11 +1506,16 @@ function onCircleEnded(videoEl) {
       audio.volume = 1;
       audioPlayers.set(messageId, audio);
 
-      audio.addEventListener('timeupdate', () => {
-        const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (messages.find(m => m.id === messageId)?.duration || 1);
-        updateAudioBars(messageId, dur ? audio.currentTime / dur : 0);
-        formatAudioDur(messageId, audio.currentTime);
-      });
+        audio.addEventListener('ended', () => {
+        if (btn) btn.innerHTML = ICONS.play;
+        updateAudioBars(messageId, 0);
+        const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (messages.find(m => m.id === messageId)?.duration || 0);
+        formatAudioDur(messageId, dur);
+
+        const audioWrap = document.querySelector(`.msg-audio[data-msg-id="${messageId}"]`);
+        if (audioWrap) playNextMediaAfter(audioWrap);
+        });
+
 
       audio.addEventListener('ended', () => {
         if (btn) btn.innerHTML = ICONS.play;
@@ -2395,6 +2429,10 @@ function onCircleEnded(videoEl) {
   applyFontSize(localStorage.getItem('fontSize') || '15');
 
   tryAutoLogin();
+    if (window.innerWidth <= 768) {
+    document.getElementById('msgInput').placeholder = 'Сообщение...';
+  }
+
 </script>
 </body>
 </html>
