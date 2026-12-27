@@ -1370,19 +1370,37 @@
     return div;
   }
 
-  function toggleCircleVideo(wrap) {
+    function toggleCircleVideo(wrap) {
     const v = wrap.querySelector('video');
     const ov = wrap.querySelector('.circle-overlay');
     if (!v) return;
+
     if (v.paused) {
+      // Ставим на паузу все остальные кружки и голосовые сообщения
+      stopAllAudio();
+      document.querySelectorAll('.circle-msg video').forEach(other => {
+        if (other !== v && !other.paused) {
+          other.pause();
+          const otherOv = other.parentElement.querySelector('.circle-overlay');
+          if (otherOv) otherOv.style.display = 'flex';
+        }
+      });
+
       v.muted = false;
-      v.play().catch(() => { v.muted = true; v.play(); });
-      if (ov) ov.style.display = 'none';
+      v.play().then(() => {
+        if (ov) ov.style.display = 'none';
+      }).catch(() => {
+        v.muted = true;
+        v.play().then(() => {
+          if (ov) ov.style.display = 'none';
+        }).catch(() => {});
+      });
     } else {
       v.pause();
       if (ov) ov.style.display = 'flex';
     }
   }
+
 
   function openLightbox(url, type='image') {
     const box = document.getElementById('lightbox');
@@ -1699,17 +1717,19 @@
   };
 
   function pickAudioMime() {
-    const candidates = [
-      'audio/webm;codecs=opus',
-      'audio/webm',
-      'audio/ogg;codecs=opus',
-      'audio/mp4'
-    ];
-    for (const c of candidates) {
-      if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
-    }
-    return '';
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/aac',
+    'audio/ogg;codecs=opus'
+  ];
+  for (const c of candidates) {
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
   }
+  return '';
+  }
+
 
   function startVoiceMeter(stream) {
     stopVoiceMeter();
@@ -2002,14 +2022,20 @@
       cleanupCirclePreviewUrl();
       circlePreviewObjectUrl = URL.createObjectURL(recordedCircleBlob);
 
+          if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+
       const preview = document.getElementById('circlePreview');
       preview.srcObject = null;
       preview.style.transform = 'none';
       preview.src = circlePreviewObjectUrl;
-      preview.muted = false;
-      preview.loop = true;
+      preview.muted = true;
+      preview.loop = false;
       preview.controls = false;
       preview.play().catch(() => {});
+
 
       const wrap = document.getElementById('circlePreviewWrap');
       wrap.classList.remove('recording');
