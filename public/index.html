@@ -2682,14 +2682,30 @@
     }
   }
 
-  function scrollToMessage(msgId) {
-    const el = document.querySelector(`.message[data-id="${msgId}"]`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.style.background = 'rgba(88, 101, 242, 0.25)';
-      setTimeout(() => { el.style.background = ''; }, 900);
+   function scrollToMessage(msgId, e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
     }
+    if (!msgId) return;
+
+    const container = document.getElementById('messages');
+    const el = container ? container.querySelector(`.message[data-id="${msgId}"]`) : null;
+    if (!el) return;
+
+    const targetTop = el.offsetTop - (container.clientHeight / 2) + (el.clientHeight / 2);
+    container.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: 'smooth'
+    });
+
+    el.style.transition = 'background 0.25s ease';
+    el.style.background = 'rgba(88, 101, 242, 0.28)';
+    setTimeout(() => {
+      el.style.background = '';
+    }, 1100);
   }
+
 
   // Расширяем отрисовку сообщений (цитаты, метка (изм.) и кнопки для ПК)
   const _origCreateMessageElement = createMessageElement;
@@ -2705,7 +2721,7 @@
         if (rep && rep.username) {
           const q = document.createElement('div');
           q.className = 'reply-quote';
-          q.onclick = () => scrollToMessage(rep.id || '');
+          q.onclick = (e) => scrollToMessage(rep.id || '', e);
           q.innerHTML = `<div class="reply-quote-author">${escapeHtml(rep.username)}</div><div class="reply-quote-text">${escapeHtml(rep.text || 'Медиа')}</div>`;
           body.prepend(q);
         }
