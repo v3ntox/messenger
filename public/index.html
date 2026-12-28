@@ -933,11 +933,25 @@
       <path d="M7 23l-4-4 4-4"/>
       <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
     </svg>`,
-    gallery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        gallery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="3" width="18" height="18" rx="2"/>
       <circle cx="8.5" cy="8.5" r="1.5"/>
       <polyline points="21 15 16 10 5 21"/>
+    </svg>`,
+    reply: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 14 4 9 9 4"/>
+      <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+    </svg>`,
+    edit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20h9"/>
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+    </svg>`,
+    copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
     </svg>`
+  };
+
   };
 
   let socket = null;
@@ -2698,26 +2712,27 @@
 
     if (actions && m.thread_id !== 'system-logins') {
       const delBtn = actions.querySelector('.del-btn');
-      const addActionBtn = (title, label, fn) => {
+      const addActionBtn = (title, iconHtml, fn) => {
         const b = document.createElement('button');
         b.title = title;
-        b.textContent = label;
+        b.innerHTML = iconHtml;
         b.onclick = fn;
         if (delBtn) actions.insertBefore(b, delBtn);
         else actions.appendChild(b);
       };
-      addActionBtn('Ответить', '↩️', () => startReplyMessage(m.id));
+      addActionBtn('Ответить', ICONS.reply, () => startReplyMessage(m.id));
       if (me && m.user_id === me.id && (msgType === 'text' || m.text)) {
-        addActionBtn('Изменить', '✏️', () => startEditMessage(m.id));
+        addActionBtn('Изменить', ICONS.edit, () => startEditMessage(m.id));
       }
       if (m.text) {
-        addActionBtn('Копировать', '📋', () => copyMessageText(m.id));
+        addActionBtn('Копировать', ICONS.copy, () => copyMessageText(m.id));
       }
+
     }
 
     const hint = document.createElement('div');
     hint.className = 'swipe-reply-hint';
-    hint.textContent = '↩';
+    hint.innerHTML = ICONS.reply;
     div.appendChild(hint);
     return div;
   };
@@ -2815,16 +2830,18 @@
     const canDelete = me && (me.is_admin || (m.user_id === me.id && m.thread_id !== 'system-logins'));
     const canEdit = me && m.user_id === me.id && (m.type === 'text' || m.text) && m.thread_id !== 'system-logins';
     const canReply = m.thread_id !== 'system-logins';
+    const iconWrap = (svg) => `<span style="display:inline-flex; width:18px; height:18px; flex-shrink:0;">${svg}</span>`;
 
     menu.innerHTML = `
       <div class="ctx-emojis">
         ${EMOJIS.map(e => `<button onclick="toggleReaction('${m.id}','${e}'); closeContextMenu();">${e}</button>`).join('')}
       </div>
-      ${canReply ? `<button class="ctx-item" onclick="closeContextMenu(); startReplyMessage('${m.id}');">↩️ Ответить</button>` : ''}
-      ${canEdit ? `<button class="ctx-item" onclick="closeContextMenu(); startEditMessage('${m.id}');">✏️ Изменить</button>` : ''}
-      ${m.text ? `<button class="ctx-item" onclick="closeContextMenu(); copyMessageText('${m.id}');">📋 Копировать</button>` : ''}
-      ${canDelete ? `<button class="ctx-item danger" onclick="closeContextMenu(); deleteMessage('${m.id}');">🗑️ Удалить</button>` : ''}
+      ${canReply ? `<button class="ctx-item" onclick="closeContextMenu(); startReplyMessage('${m.id}');">${iconWrap(ICONS.reply)} Ответить</button>` : ''}
+      ${canEdit ? `<button class="ctx-item" onclick="closeContextMenu(); startEditMessage('${m.id}');">${iconWrap(ICONS.edit)} Изменить</button>` : ''}
+      ${m.text ? `<button class="ctx-item" onclick="closeContextMenu(); copyMessageText('${m.id}');">${iconWrap(ICONS.copy)} Копировать</button>` : ''}
+      ${canDelete ? `<button class="ctx-item danger" onclick="closeContextMenu(); deleteMessage('${m.id}');">${iconWrap(ICONS.trash)} Удалить</button>` : ''}
     `;
+
     document.getElementById('ctxOverlay').classList.add('open');
     if (navigator.vibrate) navigator.vibrate(25);
   }
