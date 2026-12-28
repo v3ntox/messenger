@@ -555,17 +555,30 @@
   @media (max-width:768px) { ::-webkit-scrollbar { width:0; } }
     /* ---- Ответы, редактирование и мобильное меню ---- */
   .reply-quote {
+    display: inline-flex;
+    flex-direction: column;
+    max-width: min(420px, 100%);
+    width: fit-content;
     border-left: 3px solid var(--accent);
-    background: rgba(88, 101, 242, 0.12);
-    padding: 4px 8px;
-    border-radius: 0 6px 6px 0;
-    margin-bottom: 4px;
+    background: rgba(88, 101, 242, 0.14);
+    padding: 5px 10px;
+    border-radius: 0 8px 8px 0;
+    margin-bottom: 5px;
     font-size: 0.85em;
     cursor: pointer;
+    transition: background 0.15s;
   }
-  .reply-quote-author { font-weight: 600; color: var(--accent); font-size: 0.9em; }
-  .reply-quote-text { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
-  .edited-tag { font-size: 0.72em; color: var(--text-3); margin-left: 6px; font-style: italic; }
+  .reply-quote:hover { background: rgba(88, 101, 242, 0.24); }
+  .reply-quote-author { font-weight: 700; color: var(--accent); font-size: 0.9em; line-height: 1.2; }
+  .reply-quote-text {
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    margin-top: 2px;
+  }
+
 
   .compose-context-bar {
     display: none; align-items: center; gap: 10px;
@@ -608,11 +621,13 @@
 
   .message { position: relative; transition: transform 0.12s ease-out; touch-action: pan-y; }
   .swipe-reply-hint {
-    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
-    background: var(--accent); color: #fff; width: 30px; height: 30px;
-    border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    opacity: 0; pointer-events: none; transition: opacity 0.1s;
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%) scale(0.8);
+    background: var(--bg-3); color: var(--text-1); border: 1px solid var(--border);
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.12s, transform 0.12s;
   }
+  .swipe-reply-hint svg { width: 16px; height: 16px; }
   @media (max-width: 768px) {
     .message { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .msg-actions { display: none !important; }
@@ -2848,16 +2863,19 @@
   }
 
   // Зажатие и свайп влево по сообщению на телефоне
-  let touchStartX = 0, touchStartY = 0, touchMsgEl = null, touchHoldTimer = null, isSwiping = false;
+  let touchStartX = 0, touchStartY = 0, touchMsgEl = null, touchHoldTimer = null, isSwiping = false, currentShift = 0;
   const msgContainer = document.getElementById('messages');
 
   msgContainer.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) return;
     const el = e.target.closest('.message');
     if (!el || e.target.closest('button, video, audio, .reaction')) return;
     touchMsgEl = el;
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
     isSwiping = false;
+    currentShift = 0;
+    touchMsgEl.style.transition = 'none';
 
     touchHoldTimer = setTimeout(() => {
       if (!isSwiping && touchMsgEl) {
@@ -2872,36 +2890,56 @@
     const dx = e.touches[0].clientX - touchStartX;
     const dy = e.touches[0].clientY - touchStartY;
 
-    if (Math.abs(dy) > 12) {
+    if (!isSwiping && Math.abs(dy) > 10) {
       clearTimeout(touchHoldTimer);
+      touchMsgEl.style.transition = '';
       touchMsgEl.style.transform = '';
       touchMsgEl = null;
       return;
     }
 
-    if (dx < -12) {
+    if (dx < -8 && Math.abs(dx) > Math.abs(dy)) {
       isSwiping = true;
       clearTimeout(touchHoldTimer);
-      const shift = Math.max(-68, dx);
-      touchMsgEl.style.transform = `translateX(${shift}px)`;
-const hint = touchMsgEl.querySelector('.swipe-reply-hint');
-if (hint) hint.style.opacity = Math.min(1, Math.abs(shift) / 50);
-}
-}, { passive: true });
-msgContainer.addEventListener('touchend', (e) => {
-clearTimeout(touchHoldTimer);
-if (!touchMsgEl) return;
-const dx = e.changedTouches[0].clientX - touchStartX;
-const hint = touchMsgEl.querySelector('.swipe-reply-hint');
-if (hint) hint.style.opacity = 0;
-touchMsgEl.style.transform = '';
-if (isSwiping && dx < -50) {
-if (navigator.vibrate) navigator.vibrate(20);
-startReplyMessage(touchMsgEl.dataset.id);
-}
-touchMsgEl = null;
-isSwiping = false;
-});
+      if (e.cancelable) e.preventDefault();
+
+      currentShift = Math.max(-64, dx);
+      touchMsgEl.style.transform = `translateX(${currentShift}px)`;
+      const hint = touchMsgEl.querySelector('.swipe-reply-hint');
+      if (hint) {
+        const progress = Math.min(1, Math.abs(currentShift) / 40);
+        hint.style.opacity = progress;
+        hint.style.transform = `translateY(-50%) scale(${0.75 + 0.25 * progress})`;
+      }
+    }
+  }, { passive: false });
+
+  function finishSwipe() {
+    clearTimeout(touchHoldTimer);
+    if (!touchMsgEl) return;
+    const el = touchMsgEl;
+    const shifted = currentShift;
+    touchMsgEl = null;
+
+    el.style.transition = 'transform 0.18s ease-out';
+    el.style.transform = '';
+    const hint = el.querySelector('.swipe-reply-hint');
+    if (hint) {
+      hint.style.opacity = 0;
+      hint.style.transform = 'translateY(-50%) scale(0.8)';
+    }
+
+    if (isSwiping && shifted <= -38) {
+      if (navigator.vibrate) navigator.vibrate(20);
+      startReplyMessage(el.dataset.id);
+    }
+    isSwiping = false;
+    currentShift = 0;
+  }
+
+  msgContainer.addEventListener('touchend', finishSwipe);
+  msgContainer.addEventListener('touchcancel', finishSwipe);
+
 </script>
 </body>
 </html>
