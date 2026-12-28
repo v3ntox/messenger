@@ -2696,20 +2696,22 @@
     if (!msgId) return;
 
     const container = document.getElementById('messages');
-    const el = container ? container.querySelector(`.message[data-id="${msgId}"]`) : null;
+    if (!container) return;
+
+    let el = container.querySelector(`[data-id="${msgId}"], [data-msg-id="${msgId}"]`);
+    if (!el && Array.isArray(messages)) {
+      const idx = messages.findIndex(x => String(x.id) === String(msgId));
+      const allMsgs = container.querySelectorAll('.message');
+      if (idx >= 0 && allMsgs[idx]) el = allMsgs[idx];
+    }
     if (!el) return;
 
-    // Если в чате есть прокрутка — плавно прокручиваем к сообщению
-    if (container.scrollHeight > container.clientHeight) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    // Подсвечиваем найденное сообщение
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.style.transition = 'background 0.25s ease';
     el.style.background = 'rgba(88, 101, 242, 0.35)';
     setTimeout(() => {
       el.style.background = '';
-    }, 1000);
+    }, 1100);
   }
 
 
