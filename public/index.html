@@ -553,6 +553,72 @@
   ::-webkit-scrollbar { width:8px; }
   ::-webkit-scrollbar-thumb { background:var(--bg-3); border-radius:4px; }
   @media (max-width:768px) { ::-webkit-scrollbar { width:0; } }
+    /* ---- Ответы, редактирование и мобильное меню ---- */
+  .reply-quote {
+    border-left: 3px solid var(--accent);
+    background: rgba(88, 101, 242, 0.12);
+    padding: 4px 8px;
+    border-radius: 0 6px 6px 0;
+    margin-bottom: 4px;
+    font-size: 0.85em;
+    cursor: pointer;
+  }
+  .reply-quote-author { font-weight: 600; color: var(--accent); font-size: 0.9em; }
+  .reply-quote-text { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+  .edited-tag { font-size: 0.72em; color: var(--text-3); margin-left: 6px; font-style: italic; }
+
+  .compose-context-bar {
+    display: none; align-items: center; gap: 10px;
+    padding: 8px 20px; background: var(--bg-2); border-top: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+  }
+  .compose-context-bar.show { display: flex; }
+  .compose-context-info { flex: 1; min-width: 0; }
+  .compose-context-title { font-size: 0.82em; font-weight: 700; color: var(--accent); }
+  .compose-context-text { font-size: 0.88em; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .ctx-overlay {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55);
+    z-index: 260; display: none; align-items: center; justify-content: center; padding: 20px;
+    backdrop-filter: blur(2px);
+  }
+  .ctx-overlay.open { display: flex; }
+  .ctx-menu {
+    background: var(--bg-2); border: 1px solid var(--border); border-radius: 16px;
+    width: 280px; max-width: 100%; overflow: hidden;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  }
+  .ctx-emojis {
+    display: flex; justify-content: space-around; padding: 10px 8px;
+    border-bottom: 1px solid var(--border); background: var(--bg-3);
+  }
+  .ctx-emojis button {
+    background: transparent; border: none; font-size: 1.5em; cursor: pointer;
+    padding: 4px 6px; border-radius: 8px;
+  }
+  .ctx-item {
+    width: 100%; padding: 13px 16px; background: transparent; border: none;
+    border-bottom: 1px solid var(--border); color: var(--text-1);
+    font-size: 0.98em; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; font-family: inherit;
+  }
+  .ctx-item:last-child { border-bottom: none; }
+  .ctx-item:active { background: var(--bg-3); }
+  .ctx-item.danger { color: #ed4245; }
+
+  .message { position: relative; transition: transform 0.12s ease-out; touch-action: pan-y; }
+  .swipe-reply-hint {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    background: var(--accent); color: #fff; width: 30px; height: 30px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.1s;
+  }
+  @media (max-width: 768px) {
+    .message { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .msg-actions { display: none !important; }
+    .chat-header .title-wrap { cursor: pointer; }
+  }
+
 </style>
 </head>
 <body>
@@ -583,7 +649,8 @@
   <div class="main">
     <div class="chat-header">
       <button class="icon-btn back-btn" onclick="showList()" id="backBtn" title="Назад"></button>
-      <div class="title-wrap">
+            <div class="title-wrap" onclick="if (window.innerWidth <= 768 && currentThreadId) openMobileMembers()">
+
         <h2 id="chatTitle">Выберите ветку</h2>
         <div class="subtitle" id="chatSubtitle"></div>
       </div>
@@ -601,6 +668,13 @@
       </div>
       <div class="sticker-grid" id="stickerGrid"></div>
       <input type="file" id="stickerAddInput" accept="image/png,image/webp,image/gif,image/jpeg" style="display:none">
+    </div>
+    <div class="compose-context-bar" id="composeContextBar">
+      <div class="compose-context-info">
+        <div class="compose-context-title" id="composeContextTitle">Ответ</div>
+        <div class="compose-context-text" id="composeContextText"></div>
+      </div>
+      <button class="attachment-remove" onclick="cancelComposeContext()">✕</button>
     </div>
 
     <div class="attachment-bar" id="attachmentBar">
@@ -777,6 +851,21 @@
 <div class="lightbox" id="lightbox" onclick="closeLightbox()">
   <button class="lightbox-close" onclick="closeLightbox()">✕</button>
   <div id="lightboxContent"></div>
+</div>
+<!-- MOBILE MEMBERS MODAL -->
+<div class="modal-overlay" id="mobileMembersModal" onclick="if(event.target.id==='mobileMembersModal') closeMobileMembers()">
+  <div class="modal">
+    <h2>
+      <span class="title-left" id="mobileMembersTitle">Участники</span>
+      <button class="icon-btn" onclick="closeMobileMembers()">✕</button>
+    </h2>
+    <div id="mobileMembersList"></div>
+  </div>
+</div>
+
+<!-- MOBILE CONTEXT MENU -->
+<div class="ctx-overlay" id="ctxOverlay" onclick="if(event.target.id==='ctxOverlay') closeContextMenu()">
+  <div class="ctx-menu" id="ctxMenu"></div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -2510,51 +2599,295 @@
   }
   updateMobileInputPlaceholder();
   window.addEventListener('resize', updateMobileInputPlaceholder);
+  let replyingToMsg = null;
+  let editingMsgId = null;
 
-  // Реакции на телефоне по зажатию сообщения (как в Telegram)
-  let longPressTimer = null;
-  const messagesBox = document.getElementById('messages');
-
-  if (messagesBox) {
-    messagesBox.addEventListener('touchstart', (e) => {
-      const msgEl = e.target.closest('.msg');
-      if (!msgEl) return;
-      // Не срабатываем при нажатии на кнопки, видео или аудио
-      if (e.target.closest('button, video, audio, .msg-actions, .emoji-picker')) return;
-
-      longPressTimer = setTimeout(() => {
-        document.querySelectorAll('.msg.show-actions').forEach(el => el.classList.remove('show-actions'));
-        msgEl.classList.add('show-actions');
-        if (navigator.vibrate) navigator.vibrate(25); // лёгкая вибрация как в ТГ
-      }, 400);
-    }, { passive: true });
-
-    messagesBox.addEventListener('touchmove', () => {
-      if (longPressTimer) {
-        clearTimeout(longPressTimer);
-        longPressTimer = null;
-      }
-    }, { passive: true });
-
-    messagesBox.addEventListener('touchend', () => {
-      if (longPressTimer) {
-        clearTimeout(longPressTimer);
-        longPressTimer = null;
-      }
-    });
+  function getMsgSummary(m) {
+    if (m.text) return m.text;
+    if (m.type === 'image') return '🖼 Изображение';
+    if (m.type === 'sticker') return '😊 Стикер';
+    if (m.type === 'circle') return '🎥 Видеокружок';
+    if (m.type === 'audio') return '🎤 Голосовое сообщение';
+    return 'Сообщение';
   }
 
-  // Закрываем меню реакций при тапе в любое другое место или после выбора смайла
-  document.addEventListener('touchstart', (e) => {
-    if (!e.target.closest('.msg-actions, .emoji-picker')) {
-      setTimeout(() => {
-        if (!e.target.closest('.msg')) {
-          document.querySelectorAll('.msg.show-actions').forEach(el => el.classList.remove('show-actions'));
-        }
-      }, 150);
+  function startReplyMessage(messageId) {
+    const m = messages.find(x => x.id === messageId);
+    if (!m || m.thread_id === 'system-logins') return;
+    editingMsgId = null;
+    replyingToMsg = { id: m.id, username: m.username, text: getMsgSummary(m) };
+    document.getElementById('composeContextTitle').textContent = 'Ответ для ' + m.username;
+    document.getElementById('composeContextText').textContent = replyingToMsg.text;
+    document.getElementById('composeContextBar').classList.add('show');
+    document.getElementById('msgInput').focus();
+  }
+
+  function startEditMessage(messageId) {
+    const m = messages.find(x => x.id === messageId);
+    if (!m || m.user_id !== me.id) return;
+    replyingToMsg = null;
+    editingMsgId = m.id;
+    document.getElementById('composeContextTitle').textContent = 'Редактирование сообщения';
+    document.getElementById('composeContextText').textContent = m.text || '';
+    document.getElementById('composeContextBar').classList.add('show');
+    const inp = document.getElementById('msgInput');
+    inp.value = m.text || '';
+    inp.focus();
+  }
+
+  function cancelComposeContext() {
+    replyingToMsg = null;
+    editingMsgId = null;
+    document.getElementById('composeContextBar').classList.remove('show');
+  }
+
+  async function copyMessageText(messageId) {
+    const m = messages.find(x => x.id === messageId);
+    if (!m || !m.text) return;
+    try {
+      await navigator.clipboard.writeText(m.text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = m.text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
     }
+  }
+
+  function scrollToMessage(msgId) {
+    const el = document.querySelector(`.message[data-id="${msgId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.style.background = 'rgba(88, 101, 242, 0.25)';
+      setTimeout(() => { el.style.background = ''; }, 900);
+    }
+  }
+
+  // Расширяем отрисовку сообщений (цитаты, метка (изм.) и кнопки для ПК)
+  const _origCreateMessageElement = createMessageElement;
+  createMessageElement = function(m) {
+    const div = _origCreateMessageElement(m);
+    const body = div.querySelector('.msg-body');
+    const actions = div.querySelector('.msg-actions');
+    const msgType = m.type || 'text';
+
+    if (m.reply_to && body) {
+      try {
+        const rep = typeof m.reply_to === 'string' ? JSON.parse(m.reply_to) : m.reply_to;
+        if (rep && rep.username) {
+          const q = document.createElement('div');
+          q.className = 'reply-quote';
+          q.onclick = () => scrollToMessage(rep.id || '');
+          q.innerHTML = `<div class="reply-quote-author">${escapeHtml(rep.username)}</div><div class="reply-quote-text">${escapeHtml(rep.text || 'Медиа')}</div>`;
+          body.prepend(q);
+        }
+      } catch {}
+    }
+
+    if (m.edited_at && body) {
+      const timeEl = body.querySelector('.msg-time');
+      if (timeEl) {
+        const tag = document.createElement('span');
+        tag.className = 'edited-tag';
+        tag.textContent = '(изм.)';
+        timeEl.after(tag);
+      }
+    }
+
+    if (actions && m.thread_id !== 'system-logins') {
+      const delBtn = actions.querySelector('.del-btn');
+      const addActionBtn = (title, label, fn) => {
+        const b = document.createElement('button');
+        b.title = title;
+        b.textContent = label;
+        b.onclick = fn;
+        if (delBtn) actions.insertBefore(b, delBtn);
+        else actions.appendChild(b);
+      };
+      addActionBtn('Ответить', '↩️', () => startReplyMessage(m.id));
+      if (me && m.user_id === me.id && (msgType === 'text' || m.text)) {
+        addActionBtn('Изменить', '✏️', () => startEditMessage(m.id));
+      }
+      if (m.text) {
+        addActionBtn('Копировать', '📋', () => copyMessageText(m.id));
+      }
+    }
+
+    const hint = document.createElement('div');
+    hint.className = 'swipe-reply-hint';
+    hint.textContent = '↩';
+    div.appendChild(hint);
+    return div;
+  };
+
+  // Подключаем сокет-событие редактирования при входе
+  const _origEnterApp = enterApp;
+  enterApp = async function() {
+    await _origEnterApp();
+    if (socket) {
+      socket.off('message_edited');
+      socket.on('message_edited', ({ messageId, text, edited_at }) => {
+        const idx = messages.findIndex(x => x.id === messageId);
+        if (idx >= 0) {
+          messages[idx].text = text;
+          messages[idx].edited_at = edited_at;
+          const oldEl = document.querySelector(`.message[data-id="${messageId}"]`);
+          if (oldEl) oldEl.replaceWith(createMessageElement(messages[idx]));
+        }
+        refreshThreads();
+      });
+    }
+  };
+
+  // Переопределяем sendMessage (передаём объект replyingToMsg для server.js)
+  sendMessage = async function() {
+    const input = document.getElementById('msgInput');
+    const text = input.value.trim();
+    if (!currentThreadId) return;
+
+    if (editingMsgId) {
+      if (!text) return;
+      socket.emit('edit_message', { messageId: editingMsgId, text });
+      input.value = '';
+      input.style.height = 'auto';
+      cancelComposeContext();
+      return;
+    }
+
+    const replyPayload = replyingToMsg || null;
+
+    if (pendingImage) {
+      const url = pendingImage.url || await uploadDataUrl(pendingImage.dataUrl);
+      socket.emit('send_message', {
+        threadId: currentThreadId,
+        text,
+        type: 'image',
+        mediaUrl: url,
+        replyTo: replyPayload
+      });
+      input.value = '';
+      input.style.height = 'auto';
+      clearAttachment();
+      cancelComposeContext();
+      return;
+    }
+
+    if (!text) return;
+    socket.emit('send_message', { threadId: currentThreadId, text, type: 'text', replyTo: replyPayload });
+    input.value = '';
+    input.style.height = 'auto';
+    cancelComposeContext();
+  };
+
+  // Участники по нажатию на шапку ветки на телефоне
+  function openMobileMembers() {
+    const onlineCount = users.filter(u => onlineIds.has(u.id)).length;
+    document.getElementById('mobileMembersTitle').textContent = `Участники (${onlineCount}/${users.length})`;
+    const list = document.getElementById('mobileMembersList');
+    list.innerHTML = '';
+    users.forEach(u => {
+      const isOnline = onlineIds.has(u.id);
+      const row = document.createElement('div');
+      row.className = 'member-row' + (isOnline ? ' online' : '');
+      row.style.padding = '8px 0';
+      row.innerHTML = `
+        ${avatarHtml(u, 'sm')}
+        <span class="member-name">${escapeHtml(u.username)}${me && u.id === me.id ? ' (вы)' : ''}</span>
+        ${u.is_admin ? '<span class="creator-badge">creator</span>' : ''}
+        <span class="member-dot"></span>
+      `;
+      list.appendChild(row);
+    });
+    document.getElementById('mobileMembersModal').classList.add('open');
+  }
+
+  function closeMobileMembers() {
+    document.getElementById('mobileMembersModal').classList.remove('open');
+  }
+
+  // Контекстное меню на телефоне
+  function openContextMenu(messageId) {
+    const m = messages.find(x => x.id === messageId);
+    if (!m) return;
+    const menu = document.getElementById('ctxMenu');
+    const canDelete = me && (me.is_admin || (m.user_id === me.id && m.thread_id !== 'system-logins'));
+    const canEdit = me && m.user_id === me.id && (m.type === 'text' || m.text) && m.thread_id !== 'system-logins';
+    const canReply = m.thread_id !== 'system-logins';
+
+    menu.innerHTML = `
+      <div class="ctx-emojis">
+        ${EMOJIS.map(e => `<button onclick="toggleReaction('${m.id}','${e}'); closeContextMenu();">${e}</button>`).join('')}
+      </div>
+      ${canReply ? `<button class="ctx-item" onclick="closeContextMenu(); startReplyMessage('${m.id}');">↩️ Ответить</button>` : ''}
+      ${canEdit ? `<button class="ctx-item" onclick="closeContextMenu(); startEditMessage('${m.id}');">✏️ Изменить</button>` : ''}
+      ${m.text ? `<button class="ctx-item" onclick="closeContextMenu(); copyMessageText('${m.id}');">📋 Копировать</button>` : ''}
+      ${canDelete ? `<button class="ctx-item danger" onclick="closeContextMenu(); deleteMessage('${m.id}');">🗑️ Удалить</button>` : ''}
+    `;
+    document.getElementById('ctxOverlay').classList.add('open');
+    if (navigator.vibrate) navigator.vibrate(25);
+  }
+
+  function closeContextMenu() {
+    document.getElementById('ctxOverlay').classList.remove('open');
+  }
+
+  // Зажатие и свайп влево по сообщению на телефоне
+  let touchStartX = 0, touchStartY = 0, touchMsgEl = null, touchHoldTimer = null, isSwiping = false;
+  const msgContainer = document.getElementById('messages');
+
+  msgContainer.addEventListener('touchstart', (e) => {
+    const el = e.target.closest('.message');
+    if (!el || e.target.closest('button, video, audio, .reaction')) return;
+    touchMsgEl = el;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    isSwiping = false;
+
+    touchHoldTimer = setTimeout(() => {
+      if (!isSwiping && touchMsgEl) {
+        openContextMenu(touchMsgEl.dataset.id);
+        touchMsgEl = null;
+      }
+    }, 380);
   }, { passive: true });
 
+  msgContainer.addEventListener('touchmove', (e) => {
+    if (!touchMsgEl) return;
+    const dx = e.touches[0].clientX - touchStartX;
+    const dy = e.touches[0].clientY - touchStartY;
+
+    if (Math.abs(dy) > 12) {
+      clearTimeout(touchHoldTimer);
+      touchMsgEl.style.transform = '';
+      touchMsgEl = null;
+      return;
+    }
+
+    if (dx < -12) {
+      isSwiping = true;
+      clearTimeout(touchHoldTimer);
+      const shift = Math.max(-68, dx);
+      touchMsgEl.style.transform = `translateX(${shift}px)`;
+const hint = touchMsgEl.querySelector('.swipe-reply-hint');
+if (hint) hint.style.opacity = Math.min(1, Math.abs(shift) / 50);
+}
+}, { passive: true });
+msgContainer.addEventListener('touchend', (e) => {
+clearTimeout(touchHoldTimer);
+if (!touchMsgEl) return;
+const dx = e.changedTouches[0].clientX - touchStartX;
+const hint = touchMsgEl.querySelector('.swipe-reply-hint');
+if (hint) hint.style.opacity = 0;
+touchMsgEl.style.transform = '';
+if (isSwiping && dx < -50) {
+if (navigator.vibrate) navigator.vibrate(20);
+startReplyMessage(touchMsgEl.dataset.id);
+}
+touchMsgEl = null;
+isSwiping = false;
+});
 </script>
 </body>
 </html>
