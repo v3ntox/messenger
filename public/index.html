@@ -2395,8 +2395,9 @@
       if (pendingAvatarDataUrl === '') {
         avatarToSend = '';
       } else if (pendingAvatarDataUrl) {
-        avatarToSend = await uploadDataUrl(pendingAvatarDataUrl);
+      avatarToSend = pendingAvatarDataUrl;
       }
+
 
           const res = await api('/api/profile', 'POST', { username, color, pin, avatar: avatarToSend });
     me = res.user;
