@@ -553,37 +553,69 @@
   ::-webkit-scrollbar { width:8px; }
   ::-webkit-scrollbar-thumb { background:var(--bg-3); border-radius:4px; }
   @media (max-width:768px) { ::-webkit-scrollbar { width:0; } }
-    /* ---- Ответы, редактирование и мобильное меню ---- */
-  .reply-quote {
-    display: flex;
-    flex-direction: column;
-    max-width: min(440px, 100%);
-    width: fit-content;
-    border-left: 3px solid var(--accent);
-    background: rgba(255, 255, 255, 0.04);
-    padding: 4px 10px;
-    border-radius: 0 6px 6px 0;
-    margin: 4px 0 6px 0;
-    font-size: 0.85em;
-    cursor: pointer;
-    transition: background 0.15s;
+  /* ---- Ответ в стиле Discord (ровно над ником и аватаркой) ---- */
+  .message.has-reply {
+    flex-wrap: wrap;
+    padding-top: 26px;
   }
-  .reply-quote:hover { background: rgba(255, 255, 255, 0.08); }
+  .reply-quote {
+    position: absolute;
+    top: 4px;
+    left: 60px; /* выравниваем ровно по левому краю ника */
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82em;
+    color: var(--text-2);
+    cursor: pointer;
+    user-select: none;
+    max-width: calc(100% - 76px);
+  }
+  /* Та самая серая изогнутая линия от аватарки к цитате как в Discord */
+  .reply-quote::before {
+    content: "";
+    position: absolute;
+    left: -36px;
+    top: 50%;
+    width: 30px;
+    height: 12px;
+    border-left: 2px solid #4f545c;
+    border-top: 2px solid #4f545c;
+    border-top-left-radius: 6px;
+    pointer-events: none;
+  }
+  .reply-quote:hover { color: var(--text-1); }
+  .reply-quote-avatar {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+    color: #fff;
+  }
   .reply-quote-author {
     font-weight: 600;
-    color: var(--accent);
-    font-size: 0.88em;
-    line-height: 1.2;
-    margin-bottom: 2px;
+    opacity: 0.9;
+    flex-shrink: 0;
   }
   .reply-quote-text {
-    color: var(--text-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 100%;
-    line-height: 1.25;
+    opacity: 0.85;
   }
+  .reply-quote:hover .reply-quote-text { opacity: 1; }
+  @media (max-width: 768px) {
+    .reply-quote { left: 52px; max-width: calc(100% - 64px); }
+    .reply-quote::before { left: -32px; width: 26px; }
+  }
+
 
 
   .compose-context-bar {
@@ -2724,21 +2756,32 @@
     const actions = div.querySelector('.msg-actions');
     const msgType = m.type || 'text';
 
-    if (m.reply_to && body) {
+    if (m.reply_to) {
       try {
         const rep = typeof m.reply_to === 'string' ? JSON.parse(m.reply_to) : m.reply_to;
         if (rep && rep.username) {
+          div.classList.add('has-reply');
+          const origUser = users.find(u => u.username.toLowerCase() === rep.username.toLowerCase());
+          const repColor = origUser?.color || 'var(--accent)';
+          const repAvatar = origUser?.avatar || '';
+
+          const miniAvHtml = repAvatar
+            ? `<img class="reply-quote-avatar" src="${escapeHtml(repAvatar)}" alt="">`
+            : `<span class="reply-quote-avatar" style="background:${repColor}">${escapeHtml(rep.username[0].toUpperCase())}</span>`;
+
           const q = document.createElement('div');
           q.className = 'reply-quote';
           q.onclick = (e) => scrollToMessage(rep.id || '', e);
-          q.innerHTML = `<div class="reply-quote-author">${escapeHtml(rep.username)}</div><div class="reply-quote-text">${escapeHtml(rep.text || 'Медиа')}</div>`;
-          const headerRow = body.firstElementChild;
-          if (headerRow) headerRow.after(q);
-          else body.prepend(q);
-
+          q.innerHTML = `
+            ${miniAvHtml}
+            <span class="reply-quote-author" style="color:${repColor}">${escapeHtml(rep.username)}</span>
+            <span class="reply-quote-text">${escapeHtml(rep.text || 'Вложение')}</span>
+          `;
+          div.prepend(q);
         }
       } catch {}
     }
+
 
     if (m.edited_at && body) {
       const timeEl = body.querySelector('.msg-time');
