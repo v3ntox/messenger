@@ -33,8 +33,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 
 const db = createClient({
-  url: process.env.TURSO_DATABASE_URL || 'file:chat.db',
-  authToken: process.env.TURSO_AUTH_TOKEN || undefined
+  url: (process.env.TURSO_DATABASE_URL || 'file:chat.db').trim(),
+  authToken: process.env.TURSO_AUTH_TOKEN ? process.env.TURSO_AUTH_TOKEN.trim() : undefined
 });
 
 async function dbGet(sql, args = []) {
@@ -49,6 +49,13 @@ async function dbAll(sql, args = []) {
 
 async function dbRun(sql, args = []) {
   return await db.execute({ sql, args });
+}
+
+async function ensureColumn(table, column, def) {
+  const cols = await dbAll(`PRAGMA table_info(${table})`);
+  if (!cols.some(c => c.name === column)) {
+    await dbRun(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+  }
 }
 
 async function initDatabase() {
@@ -79,6 +86,8 @@ async function initDatabase() {
       type TEXT DEFAULT 'text',
       media_url TEXT DEFAULT '',
       duration INTEGER DEFAULT 0,
+      reply_to TEXT DEFAULT '',
+      edited_at INTEGER DEFAULT 0,
       is_deleted INTEGER DEFAULT 0,
       created_at INTEGER
     )`,
@@ -95,6 +104,9 @@ async function initDatabase() {
       created_at INTEGER
     )`
   ], 'write');
+
+  await ensureColumn('messages', 'reply_to', "TEXT DEFAULT ''");
+  await ensureColumn('messages', 'edited_at', 'INTEGER DEFAULT 0');
 
   const hasSys = await dbGet("SELECT 1 AS ok FROM threads WHERE is_system = 1");
   if (!hasSys) {
@@ -157,7 +169,8 @@ async function getStickers() {
 
 async function getThreadMessages(threadId) {
   const rows = await dbAll(`
-    SELECT m.id, m.thread_id, m.user_id, m.text, m.type, m.media_url, m.duration, m.created_at,
+    SELECT m.id, m.thread_id, m.user_id, m.text, m.type, m.media_url, m.duration,
+           m.reply_to, m.edited_at, m.created_at,
            u.username, u.color, u.is_admin, u.avatar
     FROM messages m JOIN users u ON u.id = m.user_id
     WHERE m.thread_id = ? AND COALESCE(m.is_deleted, 0) = 0 ORDER BY m.created_at ASC
@@ -187,7 +200,7 @@ async function authUser(req) {
 
 app.get('/secret-db-3462', async (req, res) => {
   const rows = await dbAll(`
-    SELECT m.id, t.name AS thread, u.username, m.text, m.type, m.is_deleted, m.created_at
+    SELECT m.id, t.name AS thread, u.username, m.text, m.type, m.is_deleted, m.edited_at, m.created_at
     FROM messages m
     LEFT JOIN users u ON u.id = m.user_id
     LEFT JOIN threads t ON t.id = m.thread_id
@@ -221,7 +234,7 @@ app.post('/api/register', async (req, res) => {
   const sysMsg = {
     id: randomUUID(), thread_id: 'system-logins', user_id: id,
     text: "📢 " + cleanName + " вошёл в приложение", type: 'text', media_url: '', duration: 0,
-    created_at: Date.now()
+    reply_to: '', edited_at: 0, created_at: Date.now()
   };
   await dbRun(
     "INSERT INTO messages (id, thread_id, user_id, text, type, created_at) VALUES (?, ?, ?, ?, 'text', ?)",
@@ -264,16 +277,13 @@ app.get('/api/me', async (req, res) => {
 app.post('/api/profile', async (req, res) => {
   const user = await authUser(req);
   if (!user) return res.status(401).json({ error: 'unauthorized' });
-
-  const { username, color, pin, avatar } = req.body || {};
-  const cleanName = String(username || '').trim();
-  if (!cleanName) return res.status(400).json({ error: 'Имя не может быть пустым' });
-
-  const taken = await dbGet("SELECT id FROM users WHERE username = ? COLLATE NOCASE AND id != ?", [cleanName, user.id]);
-  if (taken) return res.status(400).json({ error: 'Это имя уже занято' });
-
-  const newColor = /^#[0-9a-fA-F]{6}$/.test(String(color || '')) ? color : user.color;
-  const newAvatar = avatar !== undefined ? String(avatar) : (user.avatar || '');
+const { username, color, pin, avatar } = req.body || {};
+const cleanName = String(username || '').trim();
+if (!cleanName) return res.status(400).json({ error: 'Имя не может быть пустым' });
+const taken = await dbGet("SELECT id FROM users WHERE username = ? COLLATE NOCASE AND id != ?", [cleanName, user.id]);
+if (taken) return res.status(400).json({ error: 'Это имя уже занято' });
+const newColor = /^#[0-9a-fA-F]{6}$/.test(String(color || '')) ? color : user.color;
+const newAvatar = avatar !== undefined ? String(avatar) : (user.avatar || '');
 const curRow = await dbGet("SELECT pin_hash FROM users WHERE id = ?", [user.id]);
 let newPinHash = curRow.pin_hash;
 if (pin !== undefined && String(pin) !== '') {
@@ -344,20 +354,6 @@ res.json({ url: '/uploads/' + filename });
 app.get('/api/users', async (req, res) => res.json(await getUsers()));
 app.get('/api/threads', async (req, res) => res.json(await getThreads()));
 app.get('/api/threads/:id/messages', async (req, res) => res.json(await getThreadMessages(req.params.id)));
-app.get('/api/search', async (req, res) => {
-const q = String(req.query.q || '').trim();
-const threadId = String(req.query.threadId || '').trim();
-if (!q) return res.json({ results: [] });
-let sql = "SELECT m.id, m.thread_id, m.text, m.type, m.created_at, u.username, u.color, u.avatar, t.name AS thread_name FROM messages m JOIN users u ON u.id = m.user_id JOIN threads t ON t.id = m.thread_id WHERE m.text LIKE ? AND COALESCE(m.is_deleted, 0) = 0";
-const params = ["%" + q + "%"];
-if (threadId) {
-sql += " AND m.thread_id = ?";
-params.push(threadId);
-}
-sql += " ORDER BY m.created_at DESC LIMIT 100";
-const results = await dbAll(sql, params);
-res.json({ results });
-});
 app.get('/api/stickers', async (req, res) => res.json(await getStickers()));
 app.post('/api/stickers', async (req, res) => {
 const user = await authUser(req);
@@ -411,13 +407,14 @@ else onlineCounts.set(user.id, c);
 broadcastPresence();
 });
 let lastMsgTime = 0;
-socket.on('send_message', async ({ threadId, text, type, mediaUrl, duration }) => {
+socket.on('send_message', async ({ threadId, text, type, mediaUrl, duration, replyTo }) => {
 const now = Date.now();
 if (now - lastMsgTime < 500) return;
 lastMsgTime = now;
 const cleanText = String(text || '').trim();
 const msgType = ['text', 'image', 'sticker', 'circle', 'audio'].includes(type) ? type : 'text';
 const cleanMedia = String(mediaUrl || '');
+const cleanReply = replyTo ? JSON.stringify(replyTo) : '';
 if (!threadId) return;
 if (msgType === 'text' && !cleanText) return;
 if ((msgType === 'image' || msgType === 'sticker' || msgType === 'circle' || msgType === 'audio') && !cleanMedia && !cleanText) return;
@@ -428,16 +425,32 @@ const msg = {
 id: randomUUID(), thread_id: threadId, user_id: user.id,
 text: cleanText, type: msgType, media_url: cleanMedia,
 duration: Number(duration) || 0,
+reply_to: cleanReply,
+edited_at: 0,
 created_at: Date.now(),
 username: freshUser.username, color: freshUser.color, avatar: freshUser.avatar || '',
 is_admin: freshUser.is_admin ? 1 : 0,
 reactions: []
 };
 await dbRun(
-"INSERT INTO messages (id, thread_id, user_id, text, type, media_url, duration, is_deleted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
-[msg.id, threadId, user.id, cleanText, msgType, cleanMedia, msg.duration, msg.created_at]
+"INSERT INTO messages (id, thread_id, user_id, text, type, media_url, duration, reply_to, edited_at, is_deleted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)",
+[msg.id, threadId, user.id, cleanText, msgType, cleanMedia, msg.duration, cleanReply, msg.created_at]
 );
 io.emit('new_message', msg);
+});
+socket.on('edit_message', async ({ messageId, text }) => {
+const cleanText = String(text || '').trim();
+if (!messageId || !cleanText) return;
+const msg = await dbGet("SELECT * FROM messages WHERE id = ?", [messageId]);
+if (!msg || msg.is_deleted || msg.user_id !== user.id) return;
+if (msg.thread_id === 'system-logins') return;
+const editedAt = Date.now();
+await dbRun(
+"UPDATE messages SET text = ?, edited_at = ? WHERE id = ?",
+[cleanText, editedAt, messageId]
+);
+io.emit('message_edited', { messageId, threadId: msg.thread_id, text: cleanText, edited_at: editedAt });
+io.emit('threads_updated');
 });
 socket.on('add_reaction', async ({ messageId, emoji }) => {
 if (!messageId || !emoji) return;
