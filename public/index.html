@@ -2682,7 +2682,7 @@
     }
   }
 
-   function scrollToMessage(msgId, e) {
+  function scrollToMessage(msgId, e) {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -2693,18 +2693,19 @@
     const el = container ? container.querySelector(`.message[data-id="${msgId}"]`) : null;
     if (!el) return;
 
-    const targetTop = el.offsetTop - (container.clientHeight / 2) + (el.clientHeight / 2);
-    container.scrollTo({
-      top: Math.max(0, targetTop),
-      behavior: 'smooth'
-    });
+    // Если в чате есть прокрутка — плавно прокручиваем к сообщению
+    if (container.scrollHeight > container.clientHeight) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
 
+    // Подсвечиваем найденное сообщение
     el.style.transition = 'background 0.25s ease';
-    el.style.background = 'rgba(88, 101, 242, 0.28)';
+    el.style.background = 'rgba(88, 101, 242, 0.35)';
     setTimeout(() => {
       el.style.background = '';
-    }, 1100);
+    }, 1000);
   }
+
 
 
   // Расширяем отрисовку сообщений (цитаты, метка (изм.) и кнопки для ПК)
@@ -2723,7 +2724,10 @@
           q.className = 'reply-quote';
           q.onclick = (e) => scrollToMessage(rep.id || '', e);
           q.innerHTML = `<div class="reply-quote-author">${escapeHtml(rep.username)}</div><div class="reply-quote-text">${escapeHtml(rep.text || 'Медиа')}</div>`;
-          body.prepend(q);
+          const headerRow = body.firstElementChild;
+          if (headerRow) headerRow.after(q);
+          else body.prepend(q);
+
         }
       } catch {}
     }
